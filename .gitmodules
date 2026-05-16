@@ -1,0 +1,4 @@
+[submodule "vendor/sugarcube-2-ModLoader"]
+	path = vendor/sugarcube-2-ModLoader
+	url = https://github.com/MaplebirchLeaf/sugarcube-2-ModLoader
+	branch = thalia
