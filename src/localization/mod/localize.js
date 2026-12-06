@@ -1,19 +1,38 @@
 (() => {
   const manager = window.modSC2DataManager;
 
+  function findUnique(source, text, start = 0) {
+    const index = source.indexOf(text, start);
+    return index >= 0 && source.indexOf(text, index + 1) < 0 ? index : -1;
+  }
+
+  function findWithContext(source, original, [before, after, uniqueBefore, uniqueAfter]) {
+    const full = findUnique(source, before + original + after);
+    if (full >= 0) return full + before.length;
+
+    // One side may have been edited by a mod. Use it alone only if it identified this occurrence in the original story.
+    const prefix = uniqueBefore ? findUnique(source, before + original) : -1;
+    const left = prefix >= 0 ? prefix + before.length : -1;
+    const right = uniqueAfter ? findUnique(source, original + after) : -1;
+    if (left >= 0 && right >= 0 && left !== right) return -1;
+    return Math.max(left, right);
+  }
+
   function translate(source, rules, tally) {
     if (!rules) return source;
     const parts = [];
     let cursor = 0;
     let shift = 0;
-    for (const [position, original, translation] of rules) {
+    for (const [position, original, translation, context] of rules) {
       let offset = position + shift;
-      if (offset < cursor || !source.startsWith(original, offset)) {
-        offset = source.indexOf(original, cursor);
-        if (offset < 0 || source.indexOf(original, offset + 1) >= 0) {
-          tally.skipped++;
-          continue;
-        }
+      if (context) {
+        offset = findWithContext(source, original, context);
+      } else if (offset < cursor || !source.startsWith(original, offset)) {
+        offset = findUnique(source, original, cursor);
+      }
+      if (offset < cursor) {
+        tally.skipped++;
+        continue;
       }
       parts.push(source.slice(cursor, offset), translation);
       cursor = offset + original.length;
