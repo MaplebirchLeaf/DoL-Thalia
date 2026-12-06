@@ -2,9 +2,6 @@ export type PageKey = 'home' | 'versions' | 'help';
 
 export type Language = 'zh' | 'en';
 
-/** Release line: standard DoL vs DoLP (DoL Plus). */
-export type Edition = 'standard' | 'dolp';
-
 export type ReleasePreset = {
   name: string;
   /** Deprecated single-language title; prefer title_en/title_cn. */

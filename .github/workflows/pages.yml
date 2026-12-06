@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published release tag, for example v0.5.12.13
+        description: Published release tag, for example v0.5.13.8
         required: true
         type: string
       release_run_id:

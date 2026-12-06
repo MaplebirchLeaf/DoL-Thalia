@@ -19,7 +19,6 @@ site/public/play/
 # local game/mod/signing inputs
 input/*
 !input/modList.json
-!input/modList-dolp.json
 !input/icon.png
 !input/.gitkeep
 
@@ -27,15 +26,9 @@ input/*
 !input/
 input/game/*
 !input/game/.gitkeep
-!input/game-dolp/
-input/game-dolp/*
-!input/game-dolp/.gitkeep
 !input/mods/
 !input/mods/.gitkeep
 input/mods/**/*
-
-# DoLP variant local inputs (large packages, never committed)
-input/mods-dolp/
 
 !input/signing/
 input/signing/*

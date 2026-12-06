@@ -10,13 +10,11 @@ import type { ThaliaConfig } from '../core/config';
 import { readLocalBundledModPaths } from './modloader';
 import { run } from '../core/process';
 import { type ReleasePreset, readReleasePreset } from '../release/presets';
-import { correctLocalization } from '../sources/mod-sources';
+import { buildLocalizationMod, LOCALIZATION_MOD } from '../sources/localization';
 import { resolveVanillaGameInput } from '../sources/vanilla-game';
-import { resolveDoLPGameZip } from '../sources/dolp-game';
 import { splitHtmlAssets } from './split-html-assets';
 import { withStoryFormatConfig } from './story-format-config';
 import { versionDisplayScript } from './version-display';
-import { applyCombatBackport } from '../../patches/dol-0.5.12.13-combat/index';
 
 const HTML_CACHE_DIR = '.cache/html';
 
@@ -55,7 +53,9 @@ export async function buildHtml(config: ThaliaConfig, options: BuildHtmlOptions 
   const minifyHtml = buildOptions.minify ?? true;
   const outputHtml = resolve(config.paths.output_html);
   const outputDir = dirname(outputHtml);
-  const storyFormat = resolve(withStoryFormatConfig(config, { modloaderHook: includeModLoader, i10nHook: buildOptions.i10nHook ?? preset?.mods.includes('ModI18N') === true }).paths.story_format);
+  const storyFormat = resolve(
+    withStoryFormatConfig(config, { modloaderHook: includeModLoader, i10nHook: buildOptions.i10nHook ?? preset?.mods.includes(LOCALIZATION_MOD) === true }).paths.story_format
+  );
   const inputModsDir = resolve(config.paths.builtin_mods);
   const modLoaderRoot = resolve(config.upstreams.modloader.path);
   const beforeSc2 = join(modLoaderRoot, 'dist-BeforeSC2/BeforeSC2.js');
@@ -82,24 +82,13 @@ export async function buildHtml(config: ThaliaConfig, options: BuildHtmlOptions 
     const gameInput = await prepareGameInput(config, cacheDir);
     const cacheHtml = join(cacheDir, 'index.html');
     await copyFile(gameInput.sourceHtml, cacheHtml);
-    const combatBackport = config.game.combat_backport === true && config.game.version === '0.5.12.13' && !config.game.release_repository;
-    if (combatBackport) {
-      const patched = applyCombatBackport(await readFile(cacheHtml, 'utf8'));
-      await writeFile(cacheHtml, patched.html, 'utf8');
-    }
     await run(['node', sc2ReplaceTool, cacheHtml, storyFormat], { quiet: true });
     const replacedHtml = `${cacheHtml}.sc2replace.html`;
     requireFile(replacedHtml);
     let generatedHtml = replacedHtml;
     if (includeModLoader) {
       const localModTargets = await readLocalBundledModPaths(modLoaderRoot);
-      const indexedDbModFiles = preset
-        ? await correctLocalization(
-            config,
-            await listIndexedDbModFiles(inputModsDir, config.game.version, preset.mods, config.mod_sources),
-            combatBackport ? { original: gameInput.sourceHtml, patched: cacheHtml } : undefined
-          )
-        : [];
+      const indexedDbModFiles = preset ? await listIndexedDbModFiles(config, inputModsDir, preset.mods, gameInput.sourceHtml) : [];
       // Use a local mod list file so the generated HTML does not inherit remote entries from ModLoader.
       await writeFile(cleanLocalModListPath, `${JSON.stringify(localModTargets, null, 2)}\n`, 'utf8');
       await run(['node', insert2html, replacedHtml, localModListFile, beforeSc2], { cwd: modLoaderRoot, quiet: true });
@@ -142,10 +131,7 @@ function escapeHtmlAttribute(value: string): string {
 
 async function prepareGameInput(config: ThaliaConfig, cacheDir: string): Promise<GameInput> {
   const localSource = await findGameSource(config.paths.source_html, config.game.version);
-  const source =
-    localSource ??
-    (config.game.release_repository ? await resolveDoLPGameZip(config) : undefined) ??
-    (isVanillaGameInput(config.paths.source_html) ? await resolveVanillaGameInput(config) : undefined);
+  const source = localSource ?? (isVanillaGameInput(config.paths.source_html) ? await resolveVanillaGameInput(config) : undefined);
   if (!source) throw new Error(`Game input has no file for ${config.game.version}: ${config.paths.source_html}`);
   if (extname(source).toLowerCase() !== '.zip') {
     const sourceDir = dirname(source);
@@ -220,11 +206,15 @@ async function collectFiles(dir: string, extension: string, result: string[]): P
   }
 }
 
-async function listIndexedDbModFiles(modsRoot: string, gameVersion: string, modSourceNames: string[], modSources: ThaliaConfig['mod_sources']): Promise<string[]> {
+async function listIndexedDbModFiles(config: ThaliaConfig, modsRoot: string, modSourceNames: string[], sourceHtml: string): Promise<string[]> {
   const result: string[] = [];
-  const versionDir = join(modsRoot, gameVersion);
+  const versionDir = join(modsRoot, config.game.version);
   for (const sourceName of modSourceNames) {
-    const sourceFiles = await findModSourceFiles(versionDir, sourceName, modSources?.[sourceName]?.asset_keywords ?? []);
+    if (sourceName === LOCALIZATION_MOD) {
+      result.push(await buildLocalizationMod(config, sourceHtml));
+      continue;
+    }
+    const sourceFiles = await findModSourceFiles(versionDir, sourceName, config.mod_sources?.[sourceName]?.asset_keywords ?? []);
     if (sourceFiles.length === 0) throw new Error(`Missing mod source files: ${sourceName} in ${versionDir}`);
     result.push(...sourceFiles.sort());
   }

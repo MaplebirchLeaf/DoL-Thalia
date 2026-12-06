@@ -15,7 +15,7 @@ DoL-Thalia 是一个面向 [Degrees of Lewdity](https://gitgud.io/Vrelnir/degree
 
 可以在 [DoL-Thalia Hub](https://maplebirchleaf.github.io/DoL-Thalia/) 比较不同组合，也可以直接前往 [GitHub Releases](https://github.com/MaplebirchLeaf/DoL-Thalia/releases) 下载。
 
-发布组合为女性 Goose＋Mysterious＋NPC Portraits＋Xrayfork，按此顺序加载。标准版提供英文与汉化版本，共 2 套配置，每套均有 ZIP 和 APK。DoLP 在游戏版本兼容内置模组时提供英文配置。不再适配男性 Goose。
+整合包基于原版 DoL 0.5.13.8，提供英文与简体中文两套配置，每套都有 ZIP 和 APK。美化按 Fem Goose、Mysterious、NPC Portraits、Xrayfork 的顺序加载。汉化包内置 Thalia 的 ModI18N，使用私有 ParaTranz 导出生成。
 
 整合包含枯木逢春主包及其音频包。
 
@@ -27,9 +27,6 @@ DoL-Thalia 是一个面向 [Degrees of Lewdity](https://gitgud.io/Vrelnir/degree
 
 ## 问题反馈
 
-如果问题涉及汉化内容，请先在汉化仓库发布的版本或汉化在线版中复现。
-
-- 汉化原版也有相同问题时，优先向汉化项目反馈。
 - 只有 DoL-Thalia 出现问题时，在本仓库反馈。
 - 问题来自特定可选模组或美化包时，先查看对应项目的说明。
 
@@ -60,7 +57,7 @@ bun run build:env
 bun run build:html --fast
 ```
 
-标准版可以使用放在 `input/game/` 下的游戏 ZIP。没有匹配的本地 ZIP 时，标准版构建可以下载并编译配置中的上游游戏版本。DoLP 优先使用 `input/game-dolp/`，本地缺失时从官方 GitGud Release 下载对应版本的 `DoLP_Vanilla`。
+可将原版 ZIP 放在 `input/game/`。构建器也可以读取对应版本的官方发行包，或下载并编译上游标签。汉化构建需要 Python 3，并使用 `[localization_data]` 固定的私有 ParaTranz 导出。
 
 ## 常用命令
 
@@ -80,10 +77,10 @@ bun run build:html --fast
 示例：
 
 ```bash
-bun run build:html --preset=chs-goose-f-mysterious --version=0.5.12.13
-bun run build:zip --preset=goose-f-mysterious --version=0.5.12.13
-bun run build:apk --preset=chs-goose-f-mysterious --version=0.5.12.13
-bun run build:html --game=dolp --pure
+bun run build:html --preset=chs-goose-f-mysterious --version=0.5.13.8
+bun run build:zip --preset=goose-f-mysterious --version=0.5.13.8
+bun run build:apk --preset=chs-goose-f-mysterious --version=0.5.13.8
+bun run build:html --pure
 ```
 
 命令参数、构建流程、私有模组源和 Android SDK 配置见[文档索引](docs/README.md)。
@@ -97,7 +94,7 @@ bun run build:html --game=dolp --pure
 | `src/sources/`       | 游戏、模组和上游源码同步                      |
 | `src/release/`       | 共享发布计划、标签与附件命名协议及校验        |
 | `input/modList.json` | 发布组合定义                                  |
-| `thalia.config.toml` | 游戏变体、来源、输出路径和 Android 工具链版本 |
+| `thalia.config.toml` | 游戏版本、来源、输出路径和 Android 工具链版本 |
 | `site/`              | DoL-Thalia Hub 源码与发布数据                 |
 
 生成的文件位于 `dist/`，本地缓存和生成的 Cordova 工程位于 `.cache/`。

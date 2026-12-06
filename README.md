@@ -15,7 +15,7 @@ This is an unofficial third-party project. It is not maintained or endorsed by t
 
 Use the [DoL-Thalia Hub](https://maplebirchleaf.github.io/DoL-Thalia/) to compare packages, or download files directly from [GitHub Releases](https://github.com/MaplebirchLeaf/DoL-Thalia/releases).
 
-The release preset is Fem Goose + Mysterious + NPC Portraits + Xrayfork, loaded in that order. Standard DoL provides English and Chinese versions: 2 configurations, each with a ZIP and an APK. DoLP provides the English configuration when its game version is compatible with the bundled mods. Masc Goose is no longer supported.
+The release preset is Fem Goose + Mysterious + NPC Portraits + Xrayfork, loaded in that order. DoL 0.5.13.8 is available in English and Simplified Chinese, each as a ZIP and an APK. The Chinese package includes Thalia’s ModI18N, built from the private ParaTranz export.
 
 The bundle includes Deadwood Reblooms and its audio package.
 
@@ -27,11 +27,7 @@ Browser and Android WebView saves depend on local site data. Export your saves b
 
 ## Reporting problems
 
-Before opening an issue, reproduce the problem with the upstream Chinese localization release or its online version when applicable.
-
-- If the same problem occurs upstream, report it to the localization project.
-- If it occurs only in DoL-Thalia, report it in this repository.
-- If it is caused by a specific optional mod or visual pack, consult that project's documentation first.
+Report issues with the bundled Chinese translation to DoL-Thalia. For an issue specific to an optional mod or visual pack, consult that project’s documentation.
 
 Include the game version, preset, package type, platform, and reproduction steps in the report.
 
@@ -60,7 +56,7 @@ bun run build:env
 bun run build:html
 ```
 
-The standard game can be built from a ZIP placed under `input/game/`. When no matching local ZIP exists, the standard build can fetch and compile the configured upstream game version. DoLP uses `input/game-dolp/` first, then downloads the matching `DoLP_Vanilla` package from the official GitGud Release.
+To use a local vanilla ZIP, place it under `input/game/`. The builder can also fetch the matching official ZIP or compile the upstream tag. Chinese builds use Python 3 and the private ParaTranz export pinned in `[localization_data]`.
 
 ## Commands
 
@@ -80,25 +76,25 @@ The standard game can be built from a ZIP placed under `input/game/`. When no ma
 Examples:
 
 ```bash
-bun run build:html --preset=chs-goose-f-mysterious --version=0.5.12.13
-bun run build:zip --preset=chs-goose-f-mysterious --version=0.5.12.13
-bun run build:apk --preset=chs-goose-f-mysterious --version=0.5.12.13
-bun run build:html --game=dolp --pure
+bun run build:html --preset=chs-goose-f-mysterious --version=0.5.13.8
+bun run build:zip --preset=chs-goose-f-mysterious --version=0.5.13.8
+bun run build:apk --preset=chs-goose-f-mysterious --version=0.5.13.8
+bun run build:html --pure
 ```
 
 See the [documentation index](docs/README.md) for commands, the build pipeline, private mod sources, and Android SDK setup.
 
 ## Project layout
 
-| Path                 | Responsibility                                                           |
-| -------------------- | ------------------------------------------------------------------------ |
-| `src/commands/`      | Command-line entry points and option parsing                             |
-| `src/builders/`      | Story, ModLoader, HTML, ZIP, and APK build stages                        |
-| `src/sources/`       | Game, mod, and upstream source synchronization                           |
-| `src/release/`       | Shared release plan, tag and asset naming protocol, and verification     |
-| `input/modList.json` | Release preset definitions                                               |
-| `thalia.config.toml` | Game variants, source locations, outputs, and Android toolchain versions |
-| `site/`              | DoL-Thalia Hub source and release metadata                               |
+| Path                 | Responsibility                                                       |
+| -------------------- | -------------------------------------------------------------------- |
+| `src/commands/`      | Command-line entry points and option parsing                         |
+| `src/builders/`      | Story, ModLoader, HTML, ZIP, and APK build stages                    |
+| `src/sources/`       | Game, mod, and upstream source synchronization                       |
+| `src/release/`       | Shared release plan, tag and asset naming protocol, and verification |
+| `input/modList.json` | Release preset definitions                                           |
+| `thalia.config.toml` | Game version, sources, outputs, and Android toolchain versions       |
+| `site/`              | DoL-Thalia Hub source and release metadata                           |
 
 Generated files are written to `dist/`; local caches and generated Cordova projects are stored under `.cache/`.
 

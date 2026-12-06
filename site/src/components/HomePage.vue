@@ -7,7 +7,7 @@ defineProps<{
 }>();
 
 defineEmits<{
-  showVersions: [edition: 'standard' | 'dolp'];
+  showVersions: [];
 }>();
 </script>
 
@@ -20,8 +20,7 @@ defineEmits<{
       </div>
 
       <div class="home-actions">
-        <button class="primary" type="button" @click="$emit('showVersions', 'standard')">{{ localizedText.viewDoLDownloads }}</button>
-        <button class="primary" type="button" @click="$emit('showVersions', 'dolp')">{{ localizedText.viewDoLPDownloads }}</button>
+        <button class="primary" type="button" @click="$emit('showVersions')">{{ localizedText.viewDoLDownloads }}</button>
         <a class="secondary" :href="playUrl">{{ localizedText.onlinePlay }}</a>
       </div>
     </div>

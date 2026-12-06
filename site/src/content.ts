@@ -6,8 +6,6 @@ export interface LocalizedSiteCopy {
   download: string;
   downloadApk: string;
   downloadZip: string;
-  editionStandard: string;
-  editionDolp: string;
   expand: string;
   footer: string;
   heroStatement: string;
@@ -19,7 +17,6 @@ export interface LocalizedSiteCopy {
   siteName: string;
   versionListHint: string;
   viewDoLDownloads: string;
-  viewDoLPDownloads: string;
   versionChoice: string;
   navItems: Array<{ key: PageKey; label: string }>;
   homeNotices: HomeNotice[];
@@ -39,8 +36,6 @@ export const LOCALIZED_SITE_COPY: Record<Language, LocalizedSiteCopy> = {
     download: 'GitHub 下载',
     downloadApk: 'APK 下载',
     downloadZip: 'ZIP 下载',
-    editionStandard: 'DoL',
-    editionDolp: 'DoLP',
     expand: '展开',
     footer: 'Powered by Vue & Vite',
     heroStatement: '本站是 <a href="https://github.com/MaplebirchLeaf/DoL-Thalia">DoL-Thalia</a> 的第三方发布页，并非 DoL 或汉化组官方发布网站。',
@@ -52,7 +47,6 @@ export const LOCALIZED_SITE_COPY: Record<Language, LocalizedSiteCopy> = {
     siteName: 'DoL-Thalia 整合包发布站',
     versionListHint: '展开查看该版本的全部下载配置',
     viewDoLDownloads: '查看 DoL 下载',
-    viewDoLPDownloads: '查看 DoLP 下载',
     versionChoice: '下载配置',
     navItems: [
       { key: 'home', label: '首页' },
@@ -117,8 +111,6 @@ export const LOCALIZED_SITE_COPY: Record<Language, LocalizedSiteCopy> = {
     download: 'Download',
     downloadApk: 'Download APK',
     downloadZip: 'Download ZIP',
-    editionStandard: 'DoL',
-    editionDolp: 'DoLP',
     expand: 'Expand',
     footer: 'Powered by Vue & Vite',
     heroStatement:
@@ -131,7 +123,6 @@ export const LOCALIZED_SITE_COPY: Record<Language, LocalizedSiteCopy> = {
     siteName: 'DoL-Thalia Release Hub',
     versionListHint: 'Expand to see every package for this version',
     viewDoLDownloads: 'Browse DoL downloads',
-    viewDoLPDownloads: 'Browse DoLP downloads',
     versionChoice: 'Package',
     navItems: [
       { key: 'home', label: 'Home' },

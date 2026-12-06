@@ -17,17 +17,15 @@ DoL-Thalia 把工具链准备和成品组装分开。正式 Release 会按需执
 | 输入                 | 默认位置或来源                                              |
 | -------------------- | ----------------------------------------------------------- |
 | 标准版游戏 ZIP       | `input/game/`                                               |
-| DoLP 游戏 ZIP        | `input/game-dolp/`                                          |
 | 外部模组缓存         | `input/mods/<version>/`                                     |
-| DoLP 外部模组缓存    | `input/mods-dolp/<version>/`                                |
 | 发布组合定义         | `input/modList.json`；可用 `base_mods` 声明各组合共享的模组 |
 | ModLoader 与基础模组 | `vendor/sugarcube-2-ModLoader` Git submodule                |
 | SugarCube            | `thalia.config.toml` 中配置的上游仓库                       |
 | 可下载的外部模组     | `[mod_sources.*]`                                           |
 
-`input/game/`、`input/game-dolp/`、`input/mods/`、`input/mods-dolp/` 和 `input/signing/` 都是本地私有输入，不会提交到 Git。标准版缺少匹配的本地游戏 ZIP 时，构建器优先读取 Vrelnir 官方站点的对应版本普通发行包。站点不提供指定版本时，再下载并编译官方对应版本源码；DoLP 缺少本地包时，从官方 GitGud Release 按版本只下载 `DoLP_Vanilla`，不使用发行方预装美化的包。
+`input/game/`、`input/mods/` 和 `input/signing/` 保存本地输入。游戏 ZIP 缺失时优先读取 Vrelnir 官方站点的对应普通发行包，也可下载并编译对应的 GitGud 源码标签。
 
-## 两类模组
+## 模组来源
 
 基础模组来自 ModLoader 的 `modList.json`。`builtin-mods` 阶段构建这些子模块，HTML 阶段将生成的 `.mod.zip` 直接嵌入游戏。
 
@@ -85,10 +83,6 @@ TypeScript 的 `src/core/`、`src/sources/` 和 `src/builders/` 负责配置、�
 
 ## 当前发布组合
 
-标准版使用 `input/modList.json`，提供女性 Goose＋Mysterious＋NPC Portraits＋Xrayfork 的英文与汉化版本，共 2 套配置。DoLP 使用 `input/modList-dolp.json`，提供同一组合的英文配置，不包含 ModI18N。图包均从私有资源 Release 读取，按 Goose、Mysterious、NPC Portraits、Xrayfork 的顺序加载，不再提供男性 Goose。
+原版 DoL 0.5.13.8 使用 `input/modList.json` 的英文与简体中文配置。图包从私有 Release 读取，按 Fem Goose、Mysterious、NPC Portraits、Xrayfork 的顺序加载。
 
-## 临时战斗补丁
-
-原版 0.5.12.13 的临时补丁独立存放在 `patches/dol-0.5.12.13-combat/`，回植 [MR4962](https://gitgud.io/Vrelnir/degrees-of-lewdity/-/merge_requests/4962/diffs) 中相关战斗修复，不整包引入开发分支的新台词。`[game].combat_backport = true` 时应用，仅支持标准版 0.5.12.13，不作用于 DoLP 或较新版本。源码锚点不匹配时构建停止。
-
-包含 ModI18N 的配置同步适配战斗汉化：`tools/update_localization.py` 只迁移仍精确匹配的词条，重定位抽离后的段落，移除跨越已修改逻辑的旧规则。原始游戏 ZIP 和汉化 ZIP 不变，适配结果写入构建缓存。
+包含 `ModI18N` 的配置从 `[localization_data]` 读取指定游戏版本的 ParaTranz ZIP 并校验 SHA256。`tools/build_localization.py` 从生效的 `raw/` 词条生成段落和脚本替换规则，按原版文件和原文定位，生成的模组进入构建缓存。游戏启动时，模组在 ModLoader 合并剧情补丁后匹配原文并应用翻译，无需从汉化仓库下载 ModI18N，也没有运行时游戏版本限制。未匹配或结构异常的规则会计数，供检查导出文件时定位。

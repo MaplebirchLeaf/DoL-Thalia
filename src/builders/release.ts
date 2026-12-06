@@ -4,8 +4,9 @@ import type { ThaliaConfig } from '../core/config';
 import { formatSeconds, logDone, logWarn } from '../core/log';
 import { runTimedStep } from '../core/steps';
 import { readReleasePresets, selectReleasePresets, type ReleasePreset } from '../release/presets';
-import { discoverGameVersions, withGameVersion } from '../sources/game-input';
+import { withGameVersion } from '../sources/game-input';
 import { syncModSources } from '../sources/mod-sources';
+import { LOCALIZATION_MOD } from '../sources/localization';
 import { syncGitRepository } from '../sources/vendor';
 import { syncAndBuildBuiltinMods } from './builtin-mods';
 import { buildHtml } from './html';
@@ -17,8 +18,6 @@ export type ReleaseTarget = 'html' | 'zip' | 'apk';
 
 export interface BuildReleaseOptions {
   fast?: boolean;
-  /** Game-lineage variant (see [games.*] in thalia.config.toml); default standard. */
-  game?: string;
   presets?: string[];
   skipModSources?: boolean;
   skipPrepare?: boolean;
@@ -30,7 +29,7 @@ const ALL_RELEASE_TARGETS: ReleaseTarget[] = ['html', 'zip', 'apk'];
 
 export async function buildRelease(config: ThaliaConfig, options: BuildReleaseOptions = {}): Promise<void> {
   const startedAt = Date.now();
-  const versions = options.versions?.length ? options.versions : await discoverGameVersions(config);
+  const versions = options.versions?.length ? options.versions : [config.game.version];
   const presets = await readBuildPresets(config.game.default_mod_list, options.presets, config.paths.mod_list);
   const targets = new Set<ReleaseTarget>(options.targets?.length ? options.targets : ALL_RELEASE_TARGETS);
   const needsHtml = targets.has('html') || targets.has('zip') || targets.has('apk');
@@ -42,7 +41,7 @@ export async function buildRelease(config: ThaliaConfig, options: BuildReleaseOp
   if (!options.skipPrepare) {
     await runTimedStep('Sync SugarCube', () => syncGitRepository(config.upstreams.sugarcube_vrelnir));
     await runTimedStep('Sync ModLoader', () => syncGitRepository(config.upstreams.modloader));
-    for (const i10nHook of new Set(presets.map(preset => preset.mods.includes('ModI18N')))) {
+    for (const i10nHook of new Set(presets.map(preset => preset.mods.includes(LOCALIZATION_MOD)))) {
       await runTimedStep(`Build ${i10nHook ? 'Chinese' : 'English'} Story Format`, () => buildStoryFormat(config, { i10nHook }));
     }
     await runTimedStep('Build ModLoader tools', () => buildModLoaderTools(config));

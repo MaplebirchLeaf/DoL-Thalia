@@ -5,13 +5,9 @@ import { basename, join, resolve } from 'node:path';
 import type { ThaliaConfig } from '../core/config';
 import { downloadFile, githubHeaders } from '../core/download';
 import { logWarn } from '../core/log';
-import { run } from '../core/process';
 
 interface GitHubRelease {
   assets?: GitHubReleaseAsset[];
-  tag_name?: string;
-  draft?: boolean;
-  prerelease?: boolean;
 }
 
 interface GitHubReleaseAsset {
@@ -64,14 +60,9 @@ export async function syncModSources(config: ThaliaConfig, requiredMods?: string
     const extensions = source.asset_extensions || DEFAULT_ASSET_EXTENSIONS;
     if (!source.repository && (await hasAllLocalAssets(config, keywords, extensions))) continue;
 
-    // Variant builds may clear a source's repository (e.g. dolp_repository = "") to skip it.
-    if (source.repository === '') {
-      logWarn(`跳过 ${sourceName}：该变体未配置仓库。`);
-      continue;
-    }
     if (!source.repository) throw new Error(`Missing local mod asset for source: ${sourceName}`);
 
-    const release = await fetchRelease(source.repository, source.release_tag || (await resolveReleaseTag(sourceName, source.repository, config)));
+    const release = await fetchRelease(source.repository, source.release_tag);
     const assets = keywords.map(keyword => selectAsset(release, keyword, extensions, config.game.version));
     for (const asset of assets) {
       const outputDir = resolve(config.paths.builtin_mods, config.game.version);
@@ -115,37 +106,7 @@ async function hasAllLocalAssets(config: ThaliaConfig, keywords: string[], exten
   return true;
 }
 
-async function resolveReleaseTag(sourceName: string, repository: string, config: ThaliaConfig): Promise<string | undefined> {
-  if (sourceName === 'chinese-localization') return findChineseLocalizationReleaseTag(repository, config.game.version);
-  return undefined;
-}
-
-async function findChineseLocalizationReleaseTag(repository: string, gameVersion: string): Promise<string> {
-  const releases = await fetchReleases(repository);
-  const prefix = `v${gameVersion}-chs-`;
-  const release = releases.find(item => item.tag_name?.startsWith(prefix));
-  if (!release?.tag_name) throw new Error(`找不到匹配汉化 Release：${repository}@${prefix}*`);
-  return release.tag_name;
-}
-
-export async function requirePublishedLocalization(repository: string, gameVersion: string, releaseTag?: string): Promise<string> {
-  const releases = releaseTag ? [await fetchRelease(repository, releaseTag)] : await fetchReleases(repository);
-  const release = releases.find(item => !item.draft && !item.prerelease && item.tag_name?.startsWith(`v${gameVersion}-chs-`));
-  if (!release?.tag_name) throw new Error(`Official localization ${gameVersion} has not been released. Internal local packages will not be used by build:ready.`);
-  selectAsset(release, 'ModI18N', ['.mod.zip'], gameVersion);
-  return release.tag_name;
-}
-
-async function fetchReleases(repository: string): Promise<GitHubRelease[]> {
-  const url = `https://api.github.com/repos/${repository}/releases?per_page=50`;
-  const response = await fetch(url, {
-    headers: githubHeaders()
-  });
-  if (!response.ok) throw new Error(`读取 GitHub Releases 失败（${response.status}）：${url}`);
-  return (await response.json()) as GitHubRelease[];
-}
-
-async function fetchRelease(repository: string, tag: string | undefined): Promise<GitHubRelease> {
+export async function fetchRelease(repository: string, tag: string | undefined): Promise<GitHubRelease> {
   const endpoint = tag ? `releases/tags/${encodeURIComponent(tag)}` : 'releases/latest';
   const url = `https://api.github.com/repos/${repository}/${endpoint}`;
   const response = await fetch(url, {
@@ -202,7 +163,7 @@ async function hasLocalAsset(outputDir: string, keyword: string, extensions: str
   });
 }
 
-async function downloadAsset(asset: SelectedAsset, outputDir: string): Promise<void> {
+export async function downloadAsset(asset: SelectedAsset, outputDir: string): Promise<void> {
   const output = join(outputDir, asset.name);
   const metadata = `${output}.source.json`;
   const identity = JSON.stringify({ id: asset.id, updated_at: asset.updated_at, digest: asset.digest, url: asset.url || asset.browser_download_url });
@@ -231,48 +192,4 @@ async function downloadAsset(asset: SelectedAsset, outputDir: string): Promise<v
 async function hasSameSize(path: string, expectedSize: number | undefined): Promise<boolean> {
   if (!existsSync(path) || typeof expectedSize !== 'number') return false;
   return (await stat(path)).size === expectedSize;
-}
-
-/** Refresh a derived localization archive and bind combat translations when paired source is supplied. */
-export async function correctLocalization(config: ThaliaConfig, files: string[], combat?: { original: string; patched: string }): Promise<string[]> {
-  const data = config.localization_data;
-  if (combat && files.some(file => basename(file).startsWith('ModI18N')) && (!data || data.game_version !== config.game.version))
-    throw new Error('Combat backport requires matching localization data for ModI18N');
-  if (!data || data.game_version !== config.game.version) return files;
-  const index = files.findIndex(file => basename(file).startsWith(`ModI18N-${config.game.version}-`));
-  if (combat && index < 0 && files.some(file => basename(file).startsWith('ModI18N'))) throw new Error('Combat backport requires a versioned ModI18N archive');
-  if (index < 0) return files;
-  const directory = resolve('.cache/localization');
-  await mkdir(directory, { recursive: true });
-  const raw = join(directory, data.asset_name);
-  if (
-    !existsSync(raw) ||
-    createHash('sha256')
-      .update(await readFile(raw))
-      .digest('hex') !== data.sha256
-  ) {
-    const release = await fetchRelease(data.repository, data.release_tag);
-    const asset = release.assets?.find(item => item.name === data.asset_name);
-    if (!asset?.browser_download_url) throw new Error(`Missing localization data: ${data.asset_name}`);
-    await downloadAsset({ ...asset, name: data.asset_name, keyword: data.asset_name, browser_download_url: asset.browser_download_url }, directory);
-  }
-  if (
-    createHash('sha256')
-      .update(await readFile(raw))
-      .digest('hex') !== data.sha256
-  )
-    throw new Error('Localization data SHA256 mismatch');
-  const output = join(directory, basename(files[index]));
-  await run([
-    'python3',
-    'tools/update_localization.py',
-    '--base',
-    files[index],
-    '--raw',
-    raw,
-    '--output',
-    output,
-    ...(combat ? ['--combat-original', combat.original, '--combat-html', combat.patched] : [])
-  ]);
-  return files.map((file, i) => (i === index ? output : file));
 }

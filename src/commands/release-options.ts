@@ -1,10 +1,10 @@
 import type { BuildReleaseOptions, ReleaseTarget } from '../builders/release';
-import { readListOption, readOption } from '../core/args';
+import { readListOption } from '../core/args';
 
 const RELEASE_TARGETS: ReleaseTarget[] = ['html', 'zip', 'apk'];
 
 export function parseReleaseOptions(args: string[]): BuildReleaseOptions {
-  const game = readOption(args, ['--game=']);
+  if (args.some(arg => arg === '--game' || arg.startsWith('--game='))) throw new Error('--game is no longer supported');
   const versions = readListOption(args, ['--version=', '--versions=']);
   const presets = readListOption(args, ['--preset=', '--presets=', '--config=', '--configs=']);
   const targets = [
@@ -20,7 +20,6 @@ export function parseReleaseOptions(args: string[]): BuildReleaseOptions {
 
   return {
     fast: args.includes('--fast'),
-    game,
     presets,
     skipModSources: args.includes('--skip-mod-sources'),
     skipPrepare: args.includes('--skip-prepare'),

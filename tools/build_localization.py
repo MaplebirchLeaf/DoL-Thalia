@@ -1,0 +1,214 @@
+"""Bind a private ParaTranz export to passages and files in the vanilla HTML."""
+
+import argparse
+from bisect import bisect_left
+from collections import Counter, defaultdict
+from html.parser import HTMLParser
+import json
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+EXCLUDED = {"失效词条", "移除文件", "更新日志"}
+TRANSLATED = {1, 3, 5, 9}
+PASSAGE = re.compile(r"(?m)^::[ \t]+((?:\\.|[^\[\{\n])+)")
+TWINE_FILE = re.compile(r'/\* twine-user-(?:script|stylesheet) #\d+: "([^"\n]+)" \*/')
+LINK_TARGET = re.compile(r"\[\[[^\[\]\n]+(?:\||->)([^\[\]\n]+)\]\]|\[\[([^\[\]\n]+)<-[^\[\]\n]+\]\]")
+STRING_LIST_ITEM = re.compile(r'''(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')\s*,''')
+
+
+class Story(HTMLParser):
+    def __init__(self, html):
+        super().__init__(convert_charrefs=True)
+        self.passages = {}
+        self.files = {}
+        self.section = None
+        self.name = None
+        self.content = []
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "tw-passagedata":
+            self.section, self.name = tag, attrs["name"]
+        elif attrs.get("id") in {"twine-user-script", "twine-user-stylesheet"}:
+            self.section, self.name = tag, None
+
+    def handle_data(self, data):
+        if self.section:
+            self.content.append(data)
+
+    def handle_endtag(self, tag):
+        if self.section != tag:
+            return
+        text = "".join(self.content)
+        if self.name is not None:
+            self.passages[self.name] = text
+        else:
+            parts = TWINE_FILE.split(text)
+            for name, content in zip(parts[1::2], parts[2::2]):
+                name = re.sub(r"[/\\]+", "/", name)
+                if name in self.files:
+                    self.files[name] = None
+                else:
+                    self.files[name] = content
+        self.section = self.name = None
+        self.content.clear()
+
+
+def valid_translation(source, translation, suffix):
+    if suffix == ".js":
+        return True
+    if suffix == ".css":
+        return source.count("{") - source.count("}") == translation.count("{") - translation.count("}")
+    if STRING_LIST_ITEM.fullmatch(source):
+        return bool(STRING_LIST_ITEM.fullmatch(translation))
+    return (
+        all(source.count(left) - source.count(right) == translation.count(left) - translation.count(right)
+            for left, right in (("<<", ">>"), ("[[", "]]")))
+        and all(target in LINK_TARGET.findall(translation) for target in LINK_TARGET.findall(source))
+    )
+
+
+def positions(original, targets):
+    matches = []
+    lines = []
+    for name, text in targets.items():
+        start = 0
+        while (offset := text.find(original, start)) >= 0:
+            end = offset + len(original)
+            start = offset + 1
+            matches.append((name, offset))
+            line_end = text.find("\n", end)
+            if not text[text.rfind("\n", 0, offset) + 1:offset].strip() and not text[end:line_end if line_end >= 0 else len(text)].strip():
+                lines.append((name, offset))
+    return lines or matches, bool(lines)
+
+
+def bind(entries, targets, suffix, counts):
+    by_source = defaultdict(list)
+    for entry in entries:
+        if source := entry["original"].strip():
+            by_source[source].append(entry)
+    bound = defaultdict(list)
+    for source, occurrences in by_source.items():
+        live = [entry for entry in occurrences if entry["stage"] in TRANSLATED and entry["translation"].strip() not in {"", source}]
+        if not live:
+            continue
+        matches, whole_lines = positions(source, targets)
+        if not matches:
+            counts["no_anchor"] += len(live)
+            continue
+        if len(matches) == len(occurrences):
+            pairs = zip(matches, occurrences)
+        elif (whole_lines or len(matches) == 1) and len(live) == len(occurrences) and len({entry["translation"].strip() for entry in live}) == 1:
+            pairs = ((match, live[0]) for match in matches)
+        else:
+            counts["ambiguous_anchor"] += len(live)
+            continue
+        for (name, offset), entry in pairs:
+            translation = entry["translation"].strip()
+            if entry["stage"] not in TRANSLATED or translation in {"", source}:
+                continue
+            if not valid_translation(source, translation, suffix):
+                counts["invalid_structure"] += 1
+                continue
+            bound[name].append((offset, source, translation))
+    for name, matches in bound.items():
+        astral = [i for i, char in enumerate(targets[name]) if ord(char) > 0xFFFF]
+        end = 0
+        for offset, source, translation in sorted(matches, key=lambda row: (row[0], -len(row[1]))):
+            if offset < end:
+                counts["overlap"] += 1
+                continue
+            yield name, (offset + bisect_left(astral, offset), source, translation)
+            counts["bound"] += 1
+            end = offset + len(source)
+
+
+def build(raw_path, source_root, html_path, output):
+    story = Story(html_path.read_text(encoding="utf-8"))
+    tables = {"passages": defaultdict(list), "scripts": defaultdict(list), "styles": defaultdict(list)}
+    counts = Counter()
+    with ZipFile(raw_path) as archive:
+        for name in sorted(archive.namelist()):
+            path = PurePosixPath(name)
+            if not name.startswith("raw/") or not name.endswith(".csv.json") or EXCLUDED.intersection(path.parts):
+                continue
+            relative = PurePosixPath(name.removeprefix("raw/").removesuffix(".csv.json"))
+            if relative.is_absolute() or ".." in relative.parts:
+                raise ValueError(f"Unsafe localization path: {name}")
+            if relative.suffix not in {".twee", ".js", ".css"}:
+                relative = PurePosixPath(f"{relative}.twee")
+            source = source_root / relative
+            if not source.is_file():
+                counts["missing_source_files"] += 1
+                continue
+            if relative.suffix == ".twee":
+                names = [re.sub(r"\\(.)", r"\1", name.strip()) for name in PASSAGE.findall(source.read_text(encoding="utf-8-sig"))]
+                targets = {name: story.passages[name] for name in names if name in story.passages}
+                table = tables["passages"]
+            else:
+                key = f"game/{relative}"
+                text = story.files.get(key)
+                if text is None:
+                    key = relative.name
+                    text = story.files.get(key)
+                targets = {key: text} if text is not None else {}
+                table = tables["scripts" if relative.suffix == ".js" else "styles"]
+            if not targets:
+                counts["missing_html_files"] += 1
+                continue
+            for key, rule in bind(json.loads(archive.read(name)), targets, relative.suffix, counts):
+                table[key].append(rule)
+
+    scripts = tables["scripts"]
+    for name in check_scripts(story.files, scripts):
+        discarded = len(scripts.pop(name))
+        counts["invalid_script_rules"] += discarded
+        counts["bound"] -= discarded
+        print(f"ModI18N uses original script after syntax check: {name}")
+    if not tables["passages"] or not scripts:
+        raise ValueError(f"Expected passage and script translations, found {len(tables['passages'])} passages and {len(scripts)} scripts")
+    with ZipFile(output, "w") as mod:
+        mod.writestr(ZipInfo("i18n.json"), json.dumps(tables, ensure_ascii=False, separators=(",", ":")), ZIP_DEFLATED, 6)
+        loader = Path(__file__).resolve().parent.parent / "src" / "runtime" / "modi18n"
+        for file in sorted(loader.iterdir()):
+            mod.writestr(ZipInfo(file.name), file.read_bytes(), ZIP_DEFLATED, 6)
+    print("ModI18N", json.dumps(dict(sorted(counts.items()))))
+
+
+def check_scripts(files, table):
+    translated = {}
+    for name, rules in table.items():
+        # The offsets used by the player are UTF-16 code units.
+        source = files[name].encode("utf-16-le")
+        parts = []
+        cursor = 0
+        for offset, original, translation in rules:
+            start = offset * 2
+            end = start + len(original.encode("utf-16-le"))
+            parts.extend((source[cursor:start], translation.encode("utf-16-le")))
+            cursor = end
+        parts.append(source[cursor:])
+        translated[name] = b"".join(parts).decode("utf-16-le")
+    result = subprocess.run(["node", "-e", """
+        const vm = require('node:vm');
+        const files = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+        const invalid = [];
+        for (const [name, source] of Object.entries(files)) {
+          try { new vm.Script(source); } catch { invalid.push(name); }
+        }
+        process.stdout.write(JSON.stringify(invalid));
+    """], input=json.dumps(translated), text=True, capture_output=True, check=True)
+    return json.loads(result.stdout)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("raw", "source", "html", "output"):
+        parser.add_argument(f"--{arg}", type=Path, required=True)
+    args = parser.parse_args()
+    build(args.raw, args.source, args.html, args.output)
