@@ -5,6 +5,7 @@ import { basename, join, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import type { ThaliaConfig } from '../../config';
 import { buildModI18N, LOCALIZATION_MOD } from '../../localization/ModI18N';
+import { patchFramework } from './Framework';
 
 interface EmbeddedIndexDBMod {
   builtin: true;
@@ -56,11 +57,11 @@ function isModArchive(file: string): boolean {
 export async function embedMods(htmlPath: string, modFiles: string[]): Promise<void> {
   const items: EmbeddedIndexDBMod[] = [];
   for (const modFile of modFiles) {
-    const data = await readFile(modFile);
+    const data = patchFramework(await readFile(modFile), modFile);
     items.push({
       // Runtime-only marker: ModLoader uses it to clean stale bundled IDB mods, but does not store it in IDB.
       builtin: true,
-      dataParts: splitBase64(data.toString('base64')),
+      dataParts: splitBase64(Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64')),
       hash: createHash('sha256').update(data).digest('hex'),
       name: readModName(data, modFile)
     });
