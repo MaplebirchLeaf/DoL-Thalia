@@ -18,6 +18,7 @@ STRING_LIST_ITEM = re.compile(r'''(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'
 NPC_CLOTHES_SCRIPT = "game/base-clothing/init.js"
 NPC_CLOTHES_DESCRIPTION = re.compile(r'desc:\s*"(?:[^"\\\r\n]|\\.)*"')
 CONTEXT_WIDTH = 48
+BATCH_BYTES = 512 * 1024
 
 
 def read_translations(archive, name, counts):
@@ -234,12 +235,30 @@ def build(raw_path, source_root, html_path, output):
         print(f"ModI18N uses original script after syntax check: {name}")
     if not tables["passages"] or not scripts:
         raise ValueError(f"Expected passage and script translations, found {len(tables['passages'])} passages and {len(scripts)} scripts")
-    with ZipFile(output, "w") as mod:
-        mod.writestr(ZipInfo("i18n.json"), json.dumps(tables, ensure_ascii=False, separators=(",", ":")), ZIP_DEFLATED, 6)
+    with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=6) as mod:
+        with mod.open("i18n.jsonl", "w") as stream:
+            write_batches(stream, tables)
         loader = Path(__file__).resolve().parent / "mod"
         for filename in ("boot.json", "localize.js"):
             mod.writestr(ZipInfo(filename), (loader / filename).read_bytes(), ZIP_DEFLATED, 6)
     print("ModI18N", json.dumps(dict(sorted(counts.items()))))
+
+
+def write_batches(stream, tables):
+    rows = []
+    size = 2
+    for kind, rules_by_name in tables.items():
+        for name, rules in rules_by_name.items():
+            # Keep each target's ordered rules together when reading a batch.
+            row = json.dumps((kind, name, rules), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if rows and size + len(row) + 1 > BATCH_BYTES:
+                stream.write(b"[" + b",".join(rows) + b"]\n")
+                rows.clear()
+                size = 2
+            rows.append(row)
+            size += len(row) + 1
+    if rows:
+        stream.write(b"[" + b",".join(rows) + b"]\n")
 
 
 def check_scripts(files, table):
