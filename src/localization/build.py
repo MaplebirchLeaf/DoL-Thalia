@@ -16,6 +16,46 @@ PASSAGE = re.compile(r"(?m)^::[ \t]+((?:\\.|[^\[\{\n])+)")
 TWINE_FILE = re.compile(r'/\* twine-user-(?:script|stylesheet) #\d+: "([^"\n]+)" \*/')
 LINK_TARGET = re.compile(r"\[\[[^\[\]\n]+(?:\||->)([^\[\]\n]+)\]\]|\[\[([^\[\]\n]+)<-[^\[\]\n]+\]\]")
 STRING_LIST_ITEM = re.compile(r'''(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')\s*,''')
+NPC_CLOTHES_SCRIPT = "game/base-clothing/init.js"
+NPC_CLOTHES_DESCRIPTION = re.compile(r'desc:\s*"(?:[^"\\\r\n]|\\.)*"')
+
+
+def read_translations(archive, name, counts):
+    entries = json.loads(archive.read(name))
+    if name == "raw/base-combat/man-combat.csv.json":
+        # This exported entry is bound to two identical lines in 0.5.13.8.
+        anchor = "<<set $speechAnusImminent to 1>>"
+        closing = "<</if>>"
+        for entry in entries:
+            translation = entry["translation"]
+            if (entry["key"] == "3605_5_13_5|" and closing + anchor in entry["original"]
+                    and closing not in translation and translation.count(anchor) == 1):
+                entry["translation"] = translation.replace(anchor, closing + anchor, 1)
+                counts["repaired_missing_if"] += 1
+    elif name == "raw/base-clothing/init.js.csv.json":
+        for entry in entries:
+            if entry["key"] != "687_5_6_4|" or "T._ohno_ohno_ohnonono" not in entry["translation"]:
+                continue
+            # Keep the label without the export's code that closes the outfit array early.
+            description = NPC_CLOTHES_DESCRIPTION.search(entry["translation"])
+            if description:
+                entry["translation"] = NPC_CLOTHES_DESCRIPTION.sub(lambda _: description[0], entry["original"], count=1)
+                counts["repaired_npc_clothes_init"] += 1
+    for entry in entries:
+        if "setup.T.npcClothesItems[" in entry["translation"]:
+            entry["translation"] = entry["translation"].replace("setup.T.npcClothesItems[", "setup.npcClothesItems?.[")
+            counts["updated_npc_clothes_lookup"] += 1
+    return entries
+
+
+def publish_npc_clothes_items(scripts, source):
+    anchor = "\tsetup.npcClothesSets = ["
+    position = source.index(anchor)
+    offset = len(source[:position].encode("utf-16-le")) // 2
+    # Keep the localized garment descriptions available after SugarCube resets T.
+    replacement = "\tsetup.npcClothesItems = T.npcClothesItems;\n" + anchor
+    scripts[NPC_CLOTHES_SCRIPT].append((offset, anchor, replacement))
+    scripts[NPC_CLOTHES_SCRIPT].sort(key=lambda rule: rule[0])
 
 
 class Story(HTMLParser):
@@ -161,10 +201,12 @@ def build(raw_path, source_root, html_path, output):
             if not targets:
                 counts["missing_html_files"] += 1
                 continue
-            for key, rule in bind(json.loads(archive.read(name)), targets, relative.suffix, counts):
+            for key, rule in bind(read_translations(archive, name, counts), targets, relative.suffix, counts):
                 table[key].append(rule)
 
     scripts = tables["scripts"]
+    if counts["updated_npc_clothes_lookup"]:
+        publish_npc_clothes_items(scripts, story.files[NPC_CLOTHES_SCRIPT])
     for name in check_scripts(story.files, scripts):
         discarded = len(scripts.pop(name))
         counts["invalid_script_rules"] += discarded
@@ -175,8 +217,8 @@ def build(raw_path, source_root, html_path, output):
     with ZipFile(output, "w") as mod:
         mod.writestr(ZipInfo("i18n.json"), json.dumps(tables, ensure_ascii=False, separators=(",", ":")), ZIP_DEFLATED, 6)
         loader = Path(__file__).resolve().parent / "mod"
-        for file in sorted(loader.iterdir()):
-            mod.writestr(ZipInfo(file.name), file.read_bytes(), ZIP_DEFLATED, 6)
+        for filename in ("boot.json", "localize.js"):
+            mod.writestr(ZipInfo(filename), (loader / filename).read_bytes(), ZIP_DEFLATED, 6)
     print("ModI18N", json.dumps(dict(sorted(counts.items()))))
 
 
