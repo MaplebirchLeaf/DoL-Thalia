@@ -11,7 +11,6 @@ import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 EXCLUDED = {"失效词条", "移除文件", "更新日志"}
-TRANSLATED = {1, 3, 5, 9}
 PASSAGE = re.compile(r"(?m)^::[ \t]+((?:\\.|[^\[\{\n])+)")
 TWINE_FILE = re.compile(r'/\* twine-user-(?:script|stylesheet) #\d+: "([^"\n]+)" \*/')
 LINK_TARGET = re.compile(r"\[\[[^\[\]\n]+(?:\||->)([^\[\]\n]+)\]\]|\[\[([^\[\]\n]+)<-[^\[\]\n]+\]\]")
@@ -151,7 +150,7 @@ def bind(entries, targets, suffix, counts):
             by_source[source].append(entry)
     bound = defaultdict(list)
     for source, occurrences in by_source.items():
-        live = [entry for entry in occurrences if entry["stage"] in TRANSLATED and entry["translation"].strip() not in {"", source}]
+        live = [entry for entry in occurrences if entry["translation"].strip() not in {"", source}]
         if not live:
             continue
         locations, whole_lines = positions(source, targets)
@@ -169,7 +168,7 @@ def bind(entries, targets, suffix, counts):
         counts_by_target = Counter(name for name, _ in locations) if len(locations) > 1 else {}
         for (name, offset), entry in pairs:
             translation = entry["translation"].strip()
-            if entry["stage"] not in TRANSLATED or translation in {"", source}:
+            if translation in {"", source}:
                 continue
             if not valid_translation(source, translation, suffix):
                 counts["invalid_structure"] += 1
