@@ -35,12 +35,6 @@ release_tag = "v3.0.3"
 asset_keywords = ["deadwood-reblooms-mysterious-0.5.13.8"]
 asset_extensions = [".modpack"]
 
-[mod_sources.revelation-the-book-of-return]
-repository = "MaplebirchLeaf/Revelation-The-Book-of-Return"
-release_tag = "v1.4.6"
-asset_keywords = ["revelation-the-book-of-return"]
-asset_extensions = [".modpack"]
-
 [mod_sources."Fem Goose Compilation"]
 repository = "MaplebirchLeaf/DoL-Thalia-Assets"
 release_tag = "assets"
