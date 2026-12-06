@@ -6,7 +6,7 @@
 
 在 DoL-Thalia 的 Actions 中启动 Release 工作流，填写 `v0.5.13.8` 或 `v0.5.13.8-1206`。汉化配置使用 `[localization_data]` 固定的私有 ParaTranz 数据。构建器根据原版源码生成内置 ModI18N。
 
-工作流在下载资源前检查标签格式和源码提交。已有标签必须指向当前检出的提交。需要重建旧标签时，在 Actions 的分支／标签选择器中选中该标签。ModLoader 使用当前提交记录的子模块版本，SugarCube 固定到指定提交，外部模组和私有翻译数据从配置指定的 Release 读取。
+工作流在下载资源前检查标签格式和源码提交。已有标签必须指向当前检出的提交。需要重建旧标签时，在 Actions 的分支／标签选择器中选中该标签。ModLoader 使用当前提交记录的子模块版本，BeautySelectorAddon 使用 ModLoader 记录的提交。更新运行时源码时，依次推送 BeautySelectorAddon、ModLoader 和 DoL-Thalia，再从 GitHub 递归检出验证子模块引用。SugarCube 固定到配置中的提交，外部模组与私有翻译数据从指定的 Release 读取。
 
 英文和汉化配置分别构建并读取独立的 SugarCube Story Format。英文保留原版 i10n；包含 `ModI18N` 的汉化配置在 UI 初始化前应用中文 i10n，不以浏览器语言判断。`--skip-prepare` 也只读取对应语言已构建的格式文件，不复用另一语言。
 
@@ -32,4 +32,4 @@ GitHub Pages 只上传 `dist/site`。ZIP/APK 下载链接指向 Release。工作
 - 私有 Release 中的 ParaTranz ZIP 与配置中的游戏版本和 SHA256 一致，构建配置和脚本已推送。
 - 手动启动 Release 工作流，选择待发布源码的分支／标签并填写发布标签；成功后公开整合包 Release 并部署 GitHub Pages。
 
-上传或替换美化附件时不要同时启动整合包构建。
+美化附件更新完成后再启动整合包构建。发布前按移动优先的顺序复核离线 ZIP 和 Android WebView。 [运行时验证](runtime-verification.md)

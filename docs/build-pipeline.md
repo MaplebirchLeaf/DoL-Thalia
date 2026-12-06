@@ -27,7 +27,9 @@ DoL-Thalia 把工具链准备和成品组装分开。正式 Release 会按需执
 
 ## 模组来源
 
-基础模组来自 ModLoader 的 `modList.json`。`builtin-mods` 阶段构建这些子模块，HTML 阶段将生成的 `.mod.zip` 直接嵌入游戏。
+基础模组来自 ModLoader 的 `modList.json`。`builtin-mods` 阶段构建这些子模块，HTML 阶段将生成的 `.mod.zip` 直接嵌入游戏。DoL-Thalia 记录 ModLoader 的提交，ModLoader 再记录 BeautySelectorAddon 的提交。新检出用 `git clone --recurse-submodules`，已有检出用 `git submodule update --init --recursive` 取齐该提交指定的两级源码。
+
+BeautySelectorAddon 从 `src/ImageInflate.wasm` 读取预编译的解压模块，并由 Webpack 随插件内嵌。修改解压器时，在子模块中从 `wasm/image-inflate/` 重新编译，再执行 `bun run build:env` 更新内置模组。 [Rust 与插件构建说明](https://github.com/MaplebirchLeaf/DoL_BeautySelectorAddonMod/blob/thalia-runtime-optimization/docs/runtime-performance.md)
 
 外部模组由发布组合引用，并通过 `[mod_sources.*]` 定位。构建器优先复用版本目录中名称、扩展名和版本匹配的本地文件；本地缺失时才使用 URL 或 GitHub Release 下载。没有本地文件，也没有下载来源时，构建会失败。
 
@@ -39,9 +41,9 @@ DoL-Thalia 把工具链准备和成品组装分开。正式 Release 会按需执
 - ZIP 收集 HTML 目录，重命名入口 HTML，并写入 `dist/zip/`。
 - APK 把同一 HTML 目录复制进 Cordova 工程，应用图标和启动主题，然后使用 Android 工具链构建、对齐并签名。
 
-`build:html`、网页游玩页和 APK 会在注入完成后，将 SugarCube 的普通脚本及连续的游戏样式拆到 HTML 同目录下的固定名称文件；检测到 ModLoader 前置脚本时也会拆出。外链仍按原位置同步执行；Twine 用户脚本、用户样式与内嵌模组数据保持内联，供 ModLoader 读取。发布 ZIP 保留原来的单文件 HTML 入口。拆分只改变文件组织，不会减少 ZIP/APK 中需要携带的数据总量。
+`build:html`、网页游玩页和 APK 会在注入完成后，将 SugarCube 的普通脚本及连续的游戏样式拆到 HTML 同目录下的固定名称文件；检测到 ModLoader 前置脚本时也会拆出。外链仍按原位置同步执行；Twine 用户脚本、用户样式与内嵌模组数据保持内联，供 ModLoader 读取。发布 ZIP 保留原来的单文件 HTML 入口。拆分保持相同的运行时代码和模组数据。
 
-20 个 ModLoader 基础模组已经内嵌在 HTML 和 APK 中，运行时不会下载。缺失依赖需要按模组 `downloadUrl` 下载时，HTML/ZIP 使用 `THALIA_MOD_PROXY_URL` 配置的代理处理浏览器 CORS；APK 会移除该代理配置，通过内置 Android 下载器直连 GitHub Release，因此不会消耗 Cloudflare Worker 请求。APK 原生下载仅接受 HTTPS GitHub Release 的 `.mod.zip` 文件，不会在失败时自动回退到 Worker。
+20 个 ModLoader 基础模组随 HTML 和 APK 一同分发。离线 ZIP 完整解压后，ModLoader 在游戏引擎启动前按钩子顺序提交剧情更新。已打包的美化图包在画面请求图片时解压，缓存命中时复用 IndexedDB 中的图片。缺失依赖需要按模组 `downloadUrl` 下载时，HTML/ZIP 使用 `THALIA_MOD_PROXY_URL` 配置的代理处理浏览器 CORS；APK 会移除该代理配置，通过内置 Android 下载器直连 GitHub Release，因此不会消耗 Cloudflare Worker 请求。APK 原生下载仅接受 HTTPS GitHub Release 的 `.mod.zip` 文件，不会在失败时自动回退到 Worker。
 
 APK 下载先写入应用私有临时文件，再以 256 KiB 分块传入 WebView，避免 Java 和桥接层同时持有整份 ZIP。单份下载上限为 128 MiB，支持进度和取消，完成、失败或页面重置后清理临时文件。最终安装仍需在 WebView 中解析 ZIP，因此该上限不是应用总内存上限。
 
@@ -67,7 +69,7 @@ APK 下载先写入应用私有临时文件，再以 256 KiB 分块传入 WebVie
 
 GitHub Actions 只能读取已检出的仓库、公开下载源、构建 Secret 和显式授权的私有仓库，不能访问开发者电脑中的 `input/` 文件。需要私有外部资源时，使用[私有模组源](private-mod-sources.md)；若资源不能上传到任何云端位置，必须在本地构建并手动发布产物。
 
-HTML/ZIP 的 Worker 地址通过仓库 Actions Variable `THALIA_MOD_PROXY_URL` 配置，本地使用忽略的 `.env` 中的同名变量。它不是访问令牌；地址会随网页产物分发。工作流在发布前检查构建代码、原生下载和三个运行时子仓库的回归测试。
+HTML/ZIP 的 Worker 地址通过仓库 Actions Variable `THALIA_MOD_PROXY_URL` 配置，本地使用忽略的 `.env` 中的同名变量。它不是访问令牌；地址会随网页产物分发。Release 工作流执行源码检查、成品审计、附件清单校验和 APK 签名校验。运行时回归单独记录。 [运行时验证](runtime-verification.md)
 
 常用入口和参数见[命令参考](commands.md)，APK 环境见[Android APK 环境](android-build.md)。
 

@@ -3,7 +3,6 @@
 简体中文 | [English](README.md)
 
 [![游戏](https://img.shields.io/badge/Game-Degrees%20of%20Lewdity-purple)](https://gitgud.io/Vrelnir/degrees-of-lewdity)
-[![汉化](https://img.shields.io/badge/CHS-Localization-red)](https://github.com/Eltirosto/Degrees-of-Lewdity-Chinese-Localization)
 [![ModLoader](https://img.shields.io/badge/SC2-ModLoader-blue)](https://github.com/MaplebirchLeaf/sugarcube-2-ModLoader)
 [![发布版](https://img.shields.io/github/v/release/MaplebirchLeaf/DoL-Thalia?label=release)](https://github.com/MaplebirchLeaf/DoL-Thalia/releases/latest)
 
@@ -13,17 +12,17 @@ DoL-Thalia 是一个面向 [Degrees of Lewdity](https://gitgud.io/Vrelnir/degree
 
 ## 下载与游玩
 
-可以在 [DoL-Thalia Hub](https://maplebirchleaf.github.io/DoL-Thalia/) 比较不同组合，也可以直接前往 [GitHub Releases](https://github.com/MaplebirchLeaf/DoL-Thalia/releases) 下载。
+在 [DoL-Thalia Hub](https://maplebirchleaf.github.io/DoL-Thalia/) 或 [GitHub Releases](https://github.com/MaplebirchLeaf/DoL-Thalia/releases) 选择已发布的整合包。
 
-整合包基于原版 DoL 0.5.13.8，提供英文与简体中文两套配置，每套都有 ZIP 和 APK。美化按 Fem Goose、Mysterious、NPC Portraits、Xrayfork 的顺序加载。汉化包内置 Thalia 的 ModI18N，使用私有 ParaTranz 导出生成。
+- **离线 ZIP** 完整解压，保留 HTML 旁的资源目录，再用浏览器打开 HTML。包内已包含游戏和所选模组。
+- **Android APK** 在 Android 上安装，替换或卸载应用前先在游戏内导出存档。
+- **在线版** 从 Hub 进入英文或中文游戏。两套入口都包含原版游戏和 20 个内置模组。中文在线版使用 SugarCube 界面汉化，剧情汉化随简体中文发布组合提供。
 
-整合包含枯木逢春主包及其音频包。
+仓库当前面向 DoL 0.5.13.8。英文和简体中文组合均包含枯木逢春及音频包。美化按 Fem Goose、Mysterious、NPC Portraits、Xrayfork 的顺序加载。简体中文组合使用配置指定的 ParaTranz 导出构建 Thalia 的 ModI18N。
 
-- **ZIP：** 解压后使用浏览器打开其中的 HTML 文件。Release ZIP 是完整游戏包，不要作为 ModLoader 模组导入。
-- **APK：** 安装到 Android 设备游玩。更新或卸载前请先导出存档。
-- **在线版：** 原版游戏加 20 个 ModLoader 内置模组。中英文入口使用各自的 SugarCube i10n；中文入口汉化界面，不预装剧情汉化模组 `ModI18N`。
+此分支构建的游戏会合并可合并的段落写入，美化图包按画面请求解压。解压后的离线 HTML 自带图包和解压器。手机视口、CPU 限速与离线回归的数据见[运行时验证](docs/runtime-verification.md)。
 
-浏览器和 Android WebView 的存档依赖本地站点数据。清理浏览器数据、卸载 APK、切换版本或更换设备前，请先在游戏内导出存档。
+浏览器和 Android WebView 的存档保存在本地。清理浏览器数据、移动游戏文件或更换设备前，请先在游戏内导出存档。
 
 ## 问题反馈
 
@@ -38,15 +37,15 @@ DoL-Thalia 是一个面向 [Degrees of Lewdity](https://gitgud.io/Vrelnir/degree
 
 - [Bun](https://bun.sh/) 1.4.2 或更高版本
 - Git
+- Corepack，用于使用子模块锁定版本的 Yarn
 - 用于 Cordova 和上游 ModLoader 构建工具的 Node.js 20.17+ 或 22.9+
 - 仅在构建 APK 时需要 JDK 17 和 Android SDK 35
 
 克隆仓库并安装依赖：
 
 ```bash
-git clone https://github.com/MaplebirchLeaf/DoL-Thalia.git
+git clone --recurse-submodules https://github.com/MaplebirchLeaf/DoL-Thalia.git
 cd DoL-Thalia
-git submodule update --init vendor/sugarcube-2-ModLoader
 bun install --frozen-lockfile
 ```
 
@@ -83,7 +82,7 @@ bun run build:apk --preset=chs-goose-f-mysterious --version=0.5.13.8
 bun run build:html --pure
 ```
 
-命令参数、构建流程、私有模组源和 Android SDK 配置见[文档索引](docs/README.md)。
+已有检出可用 `git submodule update --init --recursive` 更新两级子模块。常规构建使用 BeautySelectorAddon 中已提交的 WASM，重新编译它时使用 Cargo。其他命令和配置见[文档索引](docs/README.md)。
 
 ## 目录结构
 
@@ -101,7 +100,7 @@ bun run build:html --pure
 
 生成的文件位于 `dist/`，本地缓存和生成的 Cordova 工程位于 `.cache/`。
 
-TypeScript 负责配置、来源解析、构建与共享发布计划／协议；Vue/TypeScript 页面呈现这些数据。Python 独立只读审计成品归档，Java 实现 Cordova 原生下载器与 WebView 桥接。
+TypeScript 负责配置与构建，Vue 呈现发布数据，Python 审计成品归档，Java 实现 Cordova 下载与桥接。HTML 运行时代码及图包解压的 Rust 源码位于 ModLoader 和其下的 BeautySelectorAddon 子模块。
 
 `site:build` 根据元数据与已有公开文件构建页面。更新在线游戏时先运行 `site:play`；Release 工作流会显式执行这一步，并在部署 Pages 前审计两个入口。
 

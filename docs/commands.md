@@ -3,7 +3,7 @@
 使用 Bun 1.4.2。首次检出后运行：
 
 ```bash
-git submodule update --init vendor/sugarcube-2-ModLoader
+git submodule update --init --recursive
 bun install --frozen-lockfile
 bun run build:env
 ```
@@ -16,7 +16,7 @@ bun run build:env
 | 检查压缩后的 HTML  | `bun run build:html`                                            | `dist/html/`；复用已准备的工具链，压缩 SugarCube |
 | 构建发布包         | `bun run build:zip` / `bun run build:apk` / `bun run build:all` | ZIP、APK 或两者；按需准备依赖                    |
 
-`build:html` 默认压缩 SugarCube；测试时可以加 `--fast` 跳过压缩。普通 JS/CSS 会拆到 HTML 同目录，因此要保留整个 `dist/html/`。ZIP 仍使用单文件 HTML。
+`build:html` 默认压缩 SugarCube；测试时可以加 `--fast` 跳过压缩。普通 JS/CSS 会拆到 HTML 同目录，预览时保留整个 `dist/html/`。验证离线游玩时用 `build:zip`，完整解压成品并打开内含的单文件 HTML 入口。
 
 发布命令默认只构建配置中的原版版本。默认游戏版本和组合名在 `thalia.config.toml` 的 `[game]` 中。组合包含哪些模组由 `input/modList.json` 决定；`[mod_sources.*]` 只负责定位或下载模组文件。`modList.json` 可以使用 `{ "base_mods": [...], "presets": [...] }`：`base_mods` 自动加入每个组合，组合内的 `mods` 只列额外模组。旧数组格式仍可用。要加入自己创作的模组，先把 `模组名-游戏版本-版本号.mod.zip` 放进 `input/mods/<游戏版本>/`，再将模组名加入 `base_mods` 或指定组合。没有可供 CI 下载的资源时，将该组合及资源配置留在本地，不加入公开发布配置。
 

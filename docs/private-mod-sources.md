@@ -39,7 +39,7 @@ asset_extensions = [".zip"]
 
 ```yaml
 - name: Build release assets
-  run: bun run build:all --version="$THALIA_GAME_VERSION"
+  run: bun run build:ready --version="$THALIA_GAME_VERSION" --presets="$THALIA_PRESETS" --targets=zip,apk
   env:
     GITHUB_TOKEN: ${{ secrets.PRIVATE_MODS_TOKEN || github.token }}
 ```
@@ -49,10 +49,10 @@ asset_extensions = [".zip"]
 
 ## 构建前验证
 
-先在本地使用同类令牌验证单个组合：
+先通过环境变量提供具有资源仓库读取权限的 `GITHUB_TOKEN`，再验证单个组合。
 
 ```bash
-GITHUB_TOKEN=<token> bun run build:ready --preset=<name> --version=<version>
+bun run build:ready --preset=chs-goose-f-mysterious --version=0.5.13.8
 ```
 
 确认日志完成模组源同步，并检查 `input/mods/<version>/` 中下载的文件。再执行正式 ZIP 或 APK 构建。
