@@ -48,9 +48,8 @@ export async function buildRelease(config: ThaliaConfig, options: BuildReleaseOp
     for (const preset of presets) {
       // Mod source sync is preset-aware so optional packs are downloaded only when needed.
       if (!options.skipModSources) await runTimedStep(`Sync ${version} ${preset.name} mod sources`, () => syncModSources(versionConfig, preset.mods));
-      if (needsHtml) await runTimedStep(`Build ${version} ${preset.name} HTML`, () => new Html(versionConfig).build({ minify: !options.fast, releasePreset: preset }));
+      if (needsHtml) await runTimedStep(`Build ${version} ${preset.name} HTML`, () => new Html(versionConfig).build({ minify: !options.fast, releasePreset: preset, splitAssets: true }));
       if (targets.has('zip')) await runTimedStep(`Build ${version} ${preset.name} ZIP`, () => buildZip(versionConfig, preset));
-
       if (android && apkStatus?.canBuild) {
         await runTimedStep(`Build ${version} ${preset.name} APK`, () => new Apk(versionConfig, android).build(preset));
       } else if (apkStatus) {
