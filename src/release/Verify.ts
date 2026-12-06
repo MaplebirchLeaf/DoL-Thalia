@@ -1,18 +1,17 @@
 import { lstat, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import type { ThaliaConfig } from '../core/config';
-import { buildReleaseAssetName, buildReleaseDate } from './utils';
+import type { ThaliaConfig } from '../config';
+import { artifactName } from './Names';
 
 export async function verifyReleaseAssets(config: ThaliaConfig, presets: string[]): Promise<string[]> {
   if (!presets.length || new Set(presets).size !== presets.length) throw new Error('Release presets must be nonempty and unique');
-  const date = buildReleaseDate(config.game.release_date ?? config.game.version);
   const assets: string[] = [];
   for (const [extension, directory] of [
     ['zip', dirname(config.paths.output_zip)],
     ['apk', config.paths.output_apk_dir]
   ]) {
     const root = resolve(directory);
-    const expected = presets.map(preset => `${buildReleaseAssetName(config.project.name, config.game.version, preset, date)}.${extension}`);
+    const expected = presets.map(preset => `${artifactName(config, preset)}.${extension}`);
     const actual = (await readdir(root)).filter(name => /\.(?:zip|apk)$/.test(name));
     const missing = expected.filter(name => !actual.includes(name));
     const unexpected = actual.filter(name => !expected.includes(name));

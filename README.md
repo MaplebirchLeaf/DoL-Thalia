@@ -86,15 +86,17 @@ See the [documentation index](docs/README.md) for commands, the build pipeline, 
 
 ## Project layout
 
-| Path                 | Responsibility                                                       |
-| -------------------- | -------------------------------------------------------------------- |
-| `src/commands/`      | Command-line entry points and option parsing                         |
-| `src/builders/`      | Story, ModLoader, HTML, ZIP, and APK build stages                    |
-| `src/sources/`       | Game, mod, and upstream source synchronization                       |
-| `src/release/`       | Shared release plan, tag and asset naming protocol, and verification |
-| `input/modList.json` | Release preset definitions                                           |
-| `thalia.config.toml` | Game version, sources, outputs, and Android toolchain versions       |
-| `site/`              | DoL-Thalia Hub source and release metadata                           |
+| Path                 | Responsibility                                                 |
+| -------------------- | -------------------------------------------------------------- |
+| `src/commands/`      | Command-line entry points and option parsing                   |
+| `src/build/`         | HTML, SugarCube story format, and bundled mods                 |
+| `src/sources/`       | Game, mod, and upstream source synchronization                 |
+| `src/localization/`  | Bundled ModI18N and ParaTranz conversion                       |
+| `src/pack/`          | ZIP and Android APK packaging and signing                      |
+| `src/release/`       | Release plans, artifact naming, and verification               |
+| `input/modList.json` | Release preset definitions                                     |
+| `thalia.config.toml` | Game version, sources, outputs, and Android toolchain versions |
+| `site/`              | DoL-Thalia Hub source and release metadata                     |
 
 Generated files are written to `dist/`; local caches and generated Cordova projects are stored under `.cache/`.
 

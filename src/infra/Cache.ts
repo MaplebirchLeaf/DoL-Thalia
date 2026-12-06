@@ -4,7 +4,7 @@ import { lstat, mkdir, readdir, readFile, readlink, writeFile } from 'node:fs/pr
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { SyntaxKind } from 'typescript/unstable/ast';
 import { createScanner } from 'typescript/unstable/ast/scanner';
-import { runShell } from './process';
+import { runShell } from './Process';
 
 const IGNORED_DIRECTORIES = new Set(['.git', '.idea', 'node_modules', '.cache']);
 const GENERATED_DIRECTORIES = new Set(['dist', 'dist-ts', 'build']);

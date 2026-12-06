@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { readdirSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import type { ThaliaConfig } from '../core/config';
-import { run, runShell } from '../core/process';
-import { readBundledModPaths } from './modloader';
-import { dependencyFingerprint, ensureYarnDependencies, fingerprintFile, fingerprintTree, fingerprintValues, hasYarnDependencies, readBuildDependencies } from '../core/build-cache';
-import { logInfo } from '../core/log';
+import type { ThaliaConfig } from '../config';
+import { run, runShell } from '../infra/Process';
+import { modPaths } from './ModLoader';
+import { dependencyFingerprint, ensureYarnDependencies, fingerprintFile, fingerprintTree, fingerprintValues, hasYarnDependencies, readBuildDependencies } from '../infra/Cache';
+import { logInfo } from '../infra/Log';
 
 interface BuildCacheEntry {
   input: string;
@@ -22,7 +22,7 @@ interface BuiltinModTarget {
   name: string;
 }
 
-export async function syncAndBuildBuiltinMods(config: ThaliaConfig): Promise<void> {
+export async function buildBuiltinMods(config: ThaliaConfig): Promise<void> {
   const modLoaderRoot = resolve(config.upstreams.modloader.path);
   await syncRequiredModSubmodules(modLoaderRoot);
   const targets = await readBuiltinModTargets(modLoaderRoot);
@@ -54,7 +54,7 @@ async function syncKnownNestedSubmodules(targets: BuiltinModTarget[]): Promise<v
 }
 
 async function readBuiltinModTargets(modLoaderRoot: string): Promise<BuiltinModTarget[]> {
-  const targets = (await readBundledModPaths(modLoaderRoot)).map(target => {
+  const targets = (await modPaths(modLoaderRoot)).map(target => {
     const output = join(modLoaderRoot, target);
     const dir = dirname(output);
     return {
@@ -72,7 +72,7 @@ async function buildBuiltinModTargets(modLoaderRoot: string, targets: BuiltinMod
   const packModZip = join(modLoaderRoot, 'dist-insertTools', 'packModZip.js');
   if (!existsSync(packModZip)) throw new Error(`Missing packModZip.js: ${packModZip}`);
   const coreInputs = await Promise.all(['dist-BeforeSC2', 'dist-ForSC2', 'dist-insertTools'].map(dir => fingerprintTree(join(modLoaderRoot, dir))));
-  coreInputs.push(await readFile('src/builders/builtin-mods.ts', 'utf8'), await readFile('src/core/build-cache.ts', 'utf8'), process.version, Bun.version, 'production');
+  coreInputs.push(await readFile('src/build/BuiltinMods.ts', 'utf8'), await readFile('src/infra/Cache.ts', 'utf8'), process.version, Bun.version, 'production');
   const sources = new Map<string, string>();
   const names = new Map<string, string>();
   const dependencyNames = new Map<string, string[]>();

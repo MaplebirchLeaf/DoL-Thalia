@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
-import type { ThaliaConfig } from '../core/config';
-import { downloadFile, githubHeaders } from '../core/download';
-import { logWarn } from '../core/log';
+import type { ThaliaConfig } from '../config';
+import { downloadFile, githubHeaders } from '../infra/Download';
+import { logWarn } from '../infra/Log';
 
 interface GitHubRelease {
   assets?: GitHubReleaseAsset[];

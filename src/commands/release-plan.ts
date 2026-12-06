@@ -1,7 +1,7 @@
 import { appendFile } from 'node:fs/promises';
-import { readOption } from '../core/args';
-import { loadConfig } from '../core/config';
-import { createReleasePlan, releaseEnvironment } from '../release/plan';
+import { readOption } from './Args';
+import { loadConfig } from '../config';
+import { createReleasePlan, releaseEnvironment } from '../release/Plan';
 
 const tag = readOption(process.argv.slice(2), ['--tag=']) ?? process.env.INPUT_TAG ?? '';
 const requestedTag = tag || (process.env.GITHUB_REF_TYPE === 'tag' ? (process.env.GITHUB_REF_NAME ?? '') : '');

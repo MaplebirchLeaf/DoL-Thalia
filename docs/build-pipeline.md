@@ -79,10 +79,12 @@ HTML/ZIP 的 Worker 地址通过仓库 Actions Variable `THALIA_MOD_PROXY_URL` �
 
 ## 语言职责
 
-TypeScript 的 `src/core/`、`src/sources/` 和 `src/builders/` 负责配置、来源与构建，`src/release/plan.ts` 和 `protocol.ts` 为构建、工作流和站点提供同一发布计划及标签／附件协议。Vue/TypeScript 页面只呈现数据；Python 的 `tools/audit_release.py` 独立只读审计成品归档；Java 的 Cordova 插件负责原生下载与 WebView 桥接。功能按职责放置，既有实现语言保持不变。
+`src/config.ts` 读取项目配置。`src/sources/Game.ts` 管理游戏输入，`src/build/Html.ts` 组织 HTML 构建，`src/build/Html/` 保存模组嵌入、资源拆分和版本标识。`src/pack/` 管理 ZIP 与 APK，Android 工具链、Cordova 工程和应用外观各有对应文件。`src/localization/` 保存汉化生成器和 ModI18N 运行时。
+
+`src/release/` 提供发布计划、附件命名及校验，`src/infra/` 负责通用文件、缓存和进程操作。Python 的 `tools/audit_release.py` 独立审计成品。Java 的 Cordova 插件负责原生下载与 WebView 桥接。
 
 ## 当前发布组合
 
 原版 DoL 0.5.13.8 使用 `input/modList.json` 的英文与简体中文配置。图包从私有 Release 读取，按 Fem Goose、Mysterious、NPC Portraits、Xrayfork 的顺序加载。
 
-包含 `ModI18N` 的配置从 `[localization_data]` 读取指定游戏版本的 ParaTranz ZIP 并校验 SHA256。`tools/build_localization.py` 从生效的 `raw/` 词条生成段落和脚本替换规则，按原版文件和原文定位，生成的模组进入构建缓存。游戏启动时，模组在 ModLoader 合并剧情补丁后匹配原文并应用翻译，无需从汉化仓库下载 ModI18N，也没有运行时游戏版本限制。未匹配或结构异常的规则会计数，供检查导出文件时定位。
+包含 `ModI18N` 的配置从 `[localization_data]` 读取指定游戏版本的 ParaTranz ZIP 并校验 SHA256。`src/localization/build.py` 从生效的 `raw/` 词条生成段落和脚本替换规则，按原版文件和原文定位，生成的模组进入构建缓存。游戏启动时，模组在 ModLoader 合并剧情补丁后匹配原文并应用翻译，无需从汉化仓库下载 ModI18N，也没有运行时游戏版本限制。未匹配或结构异常的规则会计数，供检查导出文件时定位。

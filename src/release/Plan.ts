@@ -1,6 +1,6 @@
-import type { ThaliaConfig } from '../core/config';
-import { readReleasePresets } from './presets';
-import { parseReleaseTag, type ParsedReleaseTag } from './protocol';
+import type { ThaliaConfig } from '../config';
+import { readReleasePresets } from './Presets';
+import { parseReleaseTag, type ParsedReleaseTag } from './Protocol';
 
 export interface ReleasePlan extends ParsedReleaseTag {
   presets: string[];

@@ -174,7 +174,7 @@ def build(raw_path, source_root, html_path, output):
         raise ValueError(f"Expected passage and script translations, found {len(tables['passages'])} passages and {len(scripts)} scripts")
     with ZipFile(output, "w") as mod:
         mod.writestr(ZipInfo("i18n.json"), json.dumps(tables, ensure_ascii=False, separators=(",", ":")), ZIP_DEFLATED, 6)
-        loader = Path(__file__).resolve().parent.parent / "src" / "runtime" / "modi18n"
+        loader = Path(__file__).resolve().parent / "mod"
         for file in sorted(loader.iterdir()):
             mod.writestr(ZipInfo(file.name), file.read_bytes(), ZIP_DEFLATED, 6)
     print("ModI18N", json.dumps(dict(sorted(counts.items()))))

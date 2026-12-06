@@ -90,9 +90,11 @@ bun run build:html --pure
 | 路径                 | 职责                                          |
 | -------------------- | --------------------------------------------- |
 | `src/commands/`      | 命令入口与参数解析                            |
-| `src/builders/`      | Story、ModLoader、HTML、ZIP 和 APK 构建阶段   |
-| `src/sources/`       | 游戏、模组和上游源码同步                      |
-| `src/release/`       | 共享发布计划、标签与附件命名协议及校验        |
+| `src/build/`         | HTML、SugarCube 故事格式与内置模组            |
+| `src/sources/`       | 游戏、模组和上游源码输入                      |
+| `src/localization/`  | 内置 ModI18N 与 ParaTranz 转换                |
+| `src/pack/`          | ZIP、Android APK 打包及签名                   |
+| `src/release/`       | 发布计划、附件命名与校验                      |
 | `input/modList.json` | 发布组合定义                                  |
 | `thalia.config.toml` | 游戏版本、来源、输出路径和 Android 工具链版本 |
 | `site/`              | DoL-Thalia Hub 源码与发布数据                 |

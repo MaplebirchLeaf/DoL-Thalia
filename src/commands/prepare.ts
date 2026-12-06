@@ -1,5 +1,5 @@
-import { prepareLocalBuild } from '../builders/prepare';
-import { loadConfig } from '../core/config';
-import { parsePrepareOptions } from './prepare-options';
+import { prepare } from '../build/Setup';
+import { loadConfig } from '../config';
+import { setupOptions } from './Options';
 
-await prepareLocalBuild(await loadConfig(), parsePrepareOptions(process.argv.slice(2)));
+await prepare(await loadConfig(), setupOptions(process.argv.slice(2)));

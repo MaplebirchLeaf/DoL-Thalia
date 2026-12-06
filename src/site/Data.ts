@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { readReleasePresets } from '../release/presets';
-import { parseReleaseAssetName, parseReleaseTag, type ParsedReleaseTag } from '../release/protocol';
-import { githubHeaders } from '../core/download';
-import { logWarn } from '../core/log';
+import { readReleasePresets } from '../release/Presets';
+import { parseReleaseAssetName, parseReleaseTag, type ParsedReleaseTag } from '../release/Protocol';
+import { githubHeaders } from '../infra/Download';
+import { logWarn } from '../infra/Log';
 
 export interface SiteReleasePreset {
   name: string;
