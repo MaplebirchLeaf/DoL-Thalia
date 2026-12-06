@@ -13,6 +13,10 @@
 
 早先的批量对照中，同一套包的 JS 批处理冷启动为 28.20 秒，WASM 批处理为 24.40 秒。 [原始对照](https://github.com/MaplebirchLeaf/DoL-Thalia/blob/dfca2586cff0b389b9e506f1087f348ffbbce98f/docs/runtime-verification.md)
 
+## 结构化剧情缓存
+
+同一个整合包只替换 ModLoader。正常 CPU 测两轮取中位数，冷启动 20.07 → 18.02 秒，二次启动 17.22 → 15.67 秒。4 倍 CPU 限速只测二次启动，各测一次，66.40 → 55.01 秒。28 条模组钩子起止记录及最终剧情内容一致。
+
 ## 检查发布包
 
 ```sh
