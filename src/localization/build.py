@@ -18,6 +18,7 @@ LINK_TARGET = re.compile(r"\[\[[^\[\]\n]+(?:\||->)([^\[\]\n]+)\]\]|\[\[([^\[\]\n
 STRING_LIST_ITEM = re.compile(r'''(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')\s*,''')
 NPC_CLOTHES_SCRIPT = "game/base-clothing/init.js"
 NPC_CLOTHES_DESCRIPTION = re.compile(r'desc:\s*"(?:[^"\\\r\n]|\\.)*"')
+CONTEXT_WIDTH = 48
 
 
 def read_translations(archive, name, counts):
@@ -124,7 +125,23 @@ def positions(original, targets):
             line_end = text.find("\n", end)
             if not text[text.rfind("\n", 0, offset) + 1:offset].strip() and not text[end:line_end if line_end >= 0 else len(text)].strip():
                 lines.append((name, offset))
-    return lines or matches, bool(lines)
+    return matches, lines
+
+
+def unique_at(text, anchor, offset):
+    return text.find(anchor) == offset and text.find(anchor, offset + 1) < 0
+
+
+def translation_context(text, original, offset):
+    end = offset + len(original)
+    before = text[max(0, offset - CONTEXT_WIDTH):offset]
+    after = text[end:end + CONTEXT_WIDTH]
+    start = offset - len(before)
+    unique_before = bool(before) and unique_at(text, before + original, start)
+    unique_after = bool(after) and unique_at(text, original + after, offset)
+    if unique_before or unique_after or unique_at(text, before + original + after, start):
+        return before, after, unique_before, unique_after
+    return None
 
 
 def bind(entries, targets, suffix, counts):
@@ -137,7 +154,8 @@ def bind(entries, targets, suffix, counts):
         live = [entry for entry in occurrences if entry["stage"] in TRANSLATED and entry["translation"].strip() not in {"", source}]
         if not live:
             continue
-        matches, whole_lines = positions(source, targets)
+        locations, whole_lines = positions(source, targets)
+        matches = whole_lines or locations
         if not matches:
             counts["no_anchor"] += len(live)
             continue
@@ -148,6 +166,7 @@ def bind(entries, targets, suffix, counts):
         else:
             counts["ambiguous_anchor"] += len(live)
             continue
+        counts_by_target = Counter(name for name, _ in locations) if len(locations) > 1 else {}
         for (name, offset), entry in pairs:
             translation = entry["translation"].strip()
             if entry["stage"] not in TRANSLATED or translation in {"", source}:
@@ -155,15 +174,17 @@ def bind(entries, targets, suffix, counts):
             if not valid_translation(source, translation, suffix):
                 counts["invalid_structure"] += 1
                 continue
-            bound[name].append((offset, source, translation))
+            context = translation_context(targets[name], source, offset) if counts_by_target.get(name, 0) > 1 else None
+            bound[name].append((offset, source, translation, context))
     for name, matches in bound.items():
         astral = [i for i, char in enumerate(targets[name]) if ord(char) > 0xFFFF]
         end = 0
-        for offset, source, translation in sorted(matches, key=lambda row: (row[0], -len(row[1]))):
+        for offset, source, translation, context in sorted(matches, key=lambda row: (row[0], -len(row[1]))):
             if offset < end:
                 counts["overlap"] += 1
                 continue
-            yield name, (offset + bisect_left(astral, offset), source, translation)
+            rule = (offset + bisect_left(astral, offset), source, translation)
+            yield name, rule + (context,) if context else rule
             counts["bound"] += 1
             end = offset + len(source)
 
@@ -229,7 +250,7 @@ def check_scripts(files, table):
         source = files[name].encode("utf-16-le")
         parts = []
         cursor = 0
-        for offset, original, translation in rules:
+        for offset, original, translation, *_ in rules:
             start = offset * 2
             end = start + len(original.encode("utf-16-le"))
             parts.extend((source[cursor:start], translation.encode("utf-16-le")))
