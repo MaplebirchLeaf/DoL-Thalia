@@ -20,7 +20,6 @@ asset_extensions = [".zip"]
 - `asset_extensions` 限制允许的文件扩展名。
 - `release_tag` 可固定 Release；省略时读取 latest Release。
 - `asset_urls` 可直接指定下载地址。配置它时不会查询 `repository`。
-- `<variant>_repository` 可以为游戏变体覆盖仓库；空字符串表示该变体跳过该来源。
 
 资源文件名应包含关键词。文件名同时包含当前游戏版本时优先选中该版本；否则会回退到没有匹配版本限制的候选。一个关键词匹配多个候选时构建会失败，避免静默选错资源。
 
@@ -40,7 +39,7 @@ asset_extensions = [".zip"]
 
 ```yaml
 - name: Build release assets
-  run: bun run build:all --game="$THALIA_GAME" --version="$THALIA_GAME_VERSION"
+  run: bun run build:all --version="$THALIA_GAME_VERSION"
   env:
     GITHUB_TOKEN: ${{ secrets.PRIVATE_MODS_TOKEN || github.token }}
 ```
@@ -53,9 +52,11 @@ asset_extensions = [".zip"]
 先在本地使用同类令牌验证单个组合：
 
 ```bash
-GITHUB_TOKEN=<token> bun run build:html --preset=<name> --version=<version>
+GITHUB_TOKEN=<token> bun run build:ready --preset=<name> --version=<version>
 ```
 
 确认日志完成模组源同步，并检查 `input/mods/<version>/` 中下载的文件。再执行正式 ZIP 或 APK 构建。
 
 若 Release 元数据可读取但资产下载返回 404，应检查令牌是否选择了正确仓库、是否具有 Contents 读取权限，以及资产 URL 是否需要通过 GitHub Release Asset API 下载。公开 Release 不代表私有仓库的资产可以匿名访问。
+
+`[localization_data]` 指向固定私有 Release 的 ParaTranz ZIP，并记录文件名、SHA256 和对应的原版版本。汉化组合在构建时生成内置 ModI18N。

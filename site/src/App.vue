@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import BackTopButton from './components/BackTopButton.vue';
 import HelpPage from './components/HelpPage.vue';
 import HomePage from './components/HomePage.vue';
@@ -26,12 +26,6 @@ function detectInitialLanguage(): Language {
 
 function switchPage(targetPage: PageKey) {
   activePage.value = targetPage;
-}
-
-async function showVersions(edition: 'standard' | 'dolp') {
-  activePage.value = 'versions';
-  await nextTick();
-  document.getElementById(`edition-${edition}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function switchLanguage(targetLanguage: Language) {
@@ -69,7 +63,7 @@ onUnmounted(() => {
     @change-page="switchPage" />
 
   <main>
-    <HomePage v-if="activePage === 'home'" :localized-text="localizedText" :play-url="playUrl" @show-versions="showVersions" />
+    <HomePage v-if="activePage === 'home'" :localized-text="localizedText" :play-url="playUrl" @show-versions="switchPage('versions')" />
     <VersionsPage v-else-if="activePage === 'versions'" :active-language="activeLanguage" :localized-text="localizedText" />
     <HelpPage v-else-if="activePage === 'help'" :localized-text="localizedText" />
   </main>

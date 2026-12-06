@@ -2,53 +2,37 @@
 name = "DoL-Thalia"
 
 [game]
-combat_backport = true
 default_mod_list = "goose-f-mysterious"
-version = "0.5.12.13"
-
-[games.dolp]
-version = "0.778"
-source_html = "input/game-dolp/*.zip"
-default_mod_list = "goose-f-mysterious"
-mods_dir = "input/mods-dolp"
-mod_list = "input/modList-dolp.json"
-release_repository = "Frostberg/degrees-of-lewdity-plus"
-
-[mod_sources.chinese-localization]
-repository = "Eltirosto/Degrees-of-Lewdity-Chinese-Localization"
-release_tag = "v0.5.12.13-chs-1.0.1a"
-dolp_repository = ""
-asset_keywords = ["ModI18N"]
-asset_extensions = [".mod.zip"]
+version = "0.5.13.8"
 
 [mod_sources.maplebirch-framework]
 repository = "MaplebirchLeaf/SCML-DOL-maplebirchFramework"
-release_tag = "maplebirch-release-v5.6.2"
+release_tag = "maplebirch-release-v5.6.5"
 asset_keywords = ["maplebirch"]
 asset_extensions = [".mod.zip", ".modpack"]
 
 [mod_sources.deadwood-reblooms]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v2.5.8"
-asset_keywords = ["deadwood-reblooms-0.5.12.13"]
+release_tag = "v3.0.3"
+asset_keywords = ["deadwood-reblooms-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-audio]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v2.5.8"
-asset_keywords = ["deadwood-reblooms-audio-0.5.12.13"]
+release_tag = "v3.0.3"
+asset_keywords = ["deadwood-reblooms-audio-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-fem-goose]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v2.5.8"
-asset_keywords = ["deadwood-reblooms-fem-goose-0.5.12.13"]
+release_tag = "v3.0.3"
+asset_keywords = ["deadwood-reblooms-fem-goose-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-mysterious]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v2.5.8"
-asset_keywords = ["deadwood-reblooms-mysterious-0.5.12.13"]
+release_tag = "v3.0.3"
+asset_keywords = ["deadwood-reblooms-mysterious-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.revelation-the-book-of-return]
@@ -113,10 +97,10 @@ build_tools = "35.0.0"
 command_line_tools = "15859902"
 gradle = "8.13"
 
-# Private ParaTranz export; only existing source-anchored ModI18N rules are refreshed.
+# DoL-Thalia builds ModI18N using this versioned private ParaTranz export.
 [localization_data]
 repository = "MaplebirchLeaf/DoL-Thalia-Assets"
 release_tag = "assets"
-asset_name = "2026_10_20_10_55_40_f25c38.zip"
-sha256 = "7417115978bb9e75a870032d68f9634768a52e7d3ed337fdf332fac1a1edb7e4"
-game_version = "0.5.12.13"
+asset_name = "2026_12_06_13_14_17_f5e690.zip"
+sha256 = "6343a2b3d7d42f7fefd98b7071db72923fc0a4e4700e00e29e87982b31bfc9b5"
+game_version = "0.5.13.8"

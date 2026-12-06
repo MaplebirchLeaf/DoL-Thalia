@@ -6,8 +6,6 @@ export interface BuildHtmlCommandOptions {
   html: BuildHtmlOptions;
   prepare: PrepareLocalBuildOptions | 'skip';
   prepareExplicit: boolean;
-  /** Game-lineage variant name (see [games.*] in thalia.config.toml); default standard. */
-  game?: string;
   preset?: string;
   version?: string;
 }
@@ -16,7 +14,7 @@ export function parseBuildHtmlCommandOptions(args: string[]): BuildHtmlCommandOp
   let prepare = parseSimplePrepareOptions(args);
   const prepareExplicit = args.some(arg => arg.startsWith('--prepare='));
   const html: BuildHtmlOptions = { splitAssets: true };
-  const game = readOption(args, ['--game=']);
+  if (args.some(arg => arg === '--game' || arg.startsWith('--game='))) throw new Error('--game is no longer supported');
   const preset = readOption(args, ['--preset=', '--config=']);
   const version = readOption(args, ['--version=']);
   if (args.includes('--fast')) html.minify = false;
@@ -38,5 +36,5 @@ export function parseBuildHtmlCommandOptions(args: string[]): BuildHtmlCommandOp
     }
   }
 
-  return { html, prepare, prepareExplicit, game, preset, version };
+  return { html, prepare, prepareExplicit, preset, version };
 }

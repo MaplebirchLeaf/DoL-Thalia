@@ -21,4 +21,4 @@ if (existingTag.exitCode === 0) {
 }
 
 if (process.env.GITHUB_ENV) await appendFile(process.env.GITHUB_ENV, releaseEnvironment(plan));
-console.log(`Release: ${plan.tag} (${plan.edition} ${plan.gameVersion} at ${sourceCommit}; ${plan.presets.length} presets)`);
+console.log(`Release: ${plan.tag} (${plan.gameVersion} at ${sourceCommit}; ${plan.presets.length} presets)`);

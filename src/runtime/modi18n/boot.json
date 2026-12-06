@@ -1,0 +1,11 @@
+{
+  "name": "ModI18N",
+  "version": "1.0.0",
+  "imgFileList": [],
+  "styleFileList": [],
+  "scriptFileList": [],
+  "tweeFileList": [],
+  "additionFile": ["i18n.json"],
+  "scriptFileList_inject_early": ["localize.js"],
+  "dependenceInfo": [{ "modName": "ModLoader", "version": ">=2.31.2" }]
+}

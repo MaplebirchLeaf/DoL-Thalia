@@ -8,17 +8,6 @@ export interface UpstreamConfig {
   path: string;
 }
 
-export interface GameVariantConfig {
-  mod_list?: string;
-  release_repository?: string;
-  /** Version identifier for the variant (may be non-4-part, e.g. 0.775). */
-  version?: string;
-  source_html?: string;
-  default_mod_list?: string;
-  /** Directory for the variant's own external mod assets (e.g. input/mods-dolp). */
-  mods_dir?: string;
-}
-
 export type ModSourceConfig = {
   local_dir?: string;
   asset_extensions?: string[];
@@ -26,8 +15,6 @@ export type ModSourceConfig = {
   asset_urls?: string[];
   release_tag?: string;
   repository?: string;
-  /** Per-variant repository override (e.g. dolp_repository); empty string = skip source for that variant. */
-  [variantRepoKey: string]: string | string[] | undefined;
 };
 
 export interface ThaliaConfig {
@@ -36,15 +23,10 @@ export interface ThaliaConfig {
   };
 
   game: {
-    combat_backport?: boolean;
     default_mod_list: string;
-    release_repository?: string;
     release_date?: string;
     version: string;
   };
-
-  /** Optional per-game-lineage variants (e.g. dolp). Selected via --game=<name>. */
-  games?: Record<string, GameVariantConfig>;
 
   mod_sources?: Record<string, ModSourceConfig>;
 
@@ -96,10 +78,10 @@ export async function loadConfig(configPath = 'thalia.config.toml'): Promise<Tha
 }
 
 function validateConfig(config: ThaliaConfig): void {
-  if (config.game?.combat_backport !== undefined && typeof config.game.combat_backport !== 'boolean') throw new Error('Invalid game.combat_backport');
   validateRequiredString(config.project?.name, 'project.name');
 
   validateRequiredString(config.game?.default_mod_list, 'game.default_mod_list');
+  validateRequiredString(config.game?.version, 'game.version');
 
   validateRequiredString(config.upstreams?.sugarcube_vrelnir?.url, 'upstreams.sugarcube_vrelnir.url');
   validateRequiredString(config.upstreams?.sugarcube_vrelnir?.ref, 'upstreams.sugarcube_vrelnir.ref');
@@ -134,16 +116,6 @@ function validateConfig(config: ThaliaConfig): void {
     if (!/^[^/\\]+\.zip$/.test(config.localization_data.asset_name)) throw new Error('Invalid localization_data.asset_name');
   }
 
-  for (const [gameName, variant] of Object.entries(config.games || {})) {
-    if (!variant || typeof variant !== 'object') throw new Error(`Invalid config field: games.${gameName}`);
-    for (const key of ['version', 'source_html', 'default_mod_list', 'mods_dir', 'mod_list', 'release_repository'] as const) {
-      const value = variant[key];
-      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-        throw new Error(`Invalid config field: games.${gameName}.${key}`);
-      }
-    }
-  }
-
   for (const [name, source] of Object.entries(config.mod_sources || {})) {
     const hasReleaseSource = typeof source.repository === 'string' && source.repository.trim() !== '';
     if (hasReleaseSource && (!Array.isArray(source.asset_keywords) || source.asset_keywords.length === 0 || !source.asset_keywords.every(item => typeof item === 'string' && item.trim() !== ''))) {
@@ -162,42 +134,4 @@ function validateRequiredString(value: unknown, name: string): void {
 
 function validatePositiveInteger(value: unknown, name: string): void {
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) throw new Error(`Invalid config field: ${name}`);
-}
-
-export function withGameVariant(config: ThaliaConfig, game: string | undefined): ThaliaConfig {
-  const variant = game && game !== 'standard' ? config.games?.[game] : undefined;
-  if (game && game !== 'standard' && !variant) throw new Error(`Unknown game variant: ${game}`);
-  if (!variant) return config;
-
-  const modSources = config.mod_sources ? mapModSourcesForVariant(config.mod_sources, game!) : config.mod_sources;
-  return {
-    ...config,
-    game: {
-      ...config.game,
-      version: variant.version ?? config.game.version,
-      release_repository: variant.release_repository,
-      default_mod_list: variant.default_mod_list ?? config.game.default_mod_list
-    },
-    paths: {
-      ...config.paths,
-      source_html: variant.source_html ?? config.paths.source_html,
-      mod_list: variant.mod_list ?? config.paths.mod_list,
-      builtin_mods: variant.mods_dir ?? config.paths.builtin_mods
-    },
-    mod_sources: modSources
-  };
-}
-
-function mapModSourcesForVariant(modSources: NonNullable<ThaliaConfig['mod_sources']>, game: string): NonNullable<ThaliaConfig['mod_sources']> {
-  const result: NonNullable<ThaliaConfig['mod_sources']> = {};
-  const overrideKey = `${game}_repository`;
-  for (const [name, source] of Object.entries(modSources)) {
-    const next: ModSourceConfig = { ...source };
-    if (Object.prototype.hasOwnProperty.call(source, overrideKey)) {
-      const override = source[overrideKey];
-      next.repository = typeof override === 'string' ? override.trim() : '';
-    }
-    result[name] = next;
-  }
-  return result;
 }

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir } from 'node:fs/promises';
 import { downloadFile, fetchOk } from '../core/download';
 import { dirname, join, resolve } from 'node:path';
 import type { ThaliaConfig } from '../core/config';
@@ -9,15 +9,9 @@ import { run } from '../core/process';
 const VANILLA_GAME_CACHE = '.cache/site/vanilla-game';
 
 export async function resolveVanillaGameHtml(config: ThaliaConfig): Promise<string> {
-  const outputDir = resolve(VANILLA_GAME_CACHE, config.game.version);
-  const outputHtml = join(outputDir, `Degrees of Lewdity ${config.game.version}.html`);
-  if (existsSync(outputHtml)) return outputHtml;
-
-  const sourceDir = join(outputDir, 'source');
-  await mkdir(sourceDir, { recursive: true });
-  await extractGameSourceArchive(config.game.version, sourceDir);
-
-  const root = await findSourceRoot(sourceDir);
+  const root = await resolveVanillaGameSource(config.game.version);
+  const builtHtml = join(root, `Degrees of Lewdity ${config.game.version}.html`);
+  if (existsSync(builtHtml)) return builtHtml;
   await chmod(join(root, 'compile.sh'), 0o755);
   await chmodBundledTweego(root);
   await run(['bash', 'compile.sh'], {
@@ -26,15 +20,26 @@ export async function resolveVanillaGameHtml(config: ThaliaConfig): Promise<stri
     quiet: true
   });
 
-  const builtHtml = join(root, `Degrees of Lewdity ${config.game.version}.html`);
   if (!existsSync(builtHtml)) throw new Error(`Vanilla game build did not produce HTML: ${builtHtml}`);
   return builtHtml;
 }
 
+export async function resolveVanillaGameSource(version: string): Promise<string> {
+  const sourceDir = resolve(VANILLA_GAME_CACHE, version, 'source');
+  await mkdir(sourceDir, { recursive: true });
+  await extractGameSourceArchive(version, sourceDir);
+  return findSourceRoot(sourceDir);
+}
+
 async function extractGameSourceArchive(version: string, outputDir: string): Promise<void> {
-  const archive = join(dirname(outputDir), `degrees-of-lewdity-${version}.zip`);
+  const directory = dirname(outputDir);
+  const archive = join(directory, `degrees-of-lewdity-${version}.zip`);
+  const completed = join(directory, '.source-extracted');
+  if (existsSync(completed)) return;
   if (!existsSync(archive)) await downloadFile(releaseArchiveUrl(version), archive);
   await extractZipSafe(archive, outputDir, 'vanilla game archive');
+  await findSourceRoot(outputDir);
+  await Bun.write(completed, '');
 }
 
 async function findSourceRoot(sourceDir: string): Promise<string> {

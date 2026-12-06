@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to create or update, for example v0.5.12.13
+        description: Release tag to create or update, for example v0.5.13.8
         required: true
         type: string
 
@@ -94,7 +94,7 @@ jobs:
         run: bun run check
 
       - name: Build release assets
-        run: bun run build:ready --game="$THALIA_GAME" --version="$THALIA_GAME_VERSION" --presets="$THALIA_PRESETS" --targets=zip,apk
+        run: bun run build:ready --version="$THALIA_GAME_VERSION" --presets="$THALIA_PRESETS" --targets=zip,apk
         env:
           GITHUB_TOKEN: ${{ secrets.PRIVATE_MODS_TOKEN || github.token }}
           THALIA_MOD_PROXY_URL: ${{ vars.THALIA_MOD_PROXY_URL }}
@@ -103,7 +103,7 @@ jobs:
         run: bun run audit
 
       - name: Verify expected release assets
-        run: bun run src/commands/verify-release.ts --game="$THALIA_GAME" --version="$THALIA_GAME_VERSION" --presets="$THALIA_PRESETS"
+        run: bun run src/commands/verify-release.ts --version="$THALIA_GAME_VERSION" --presets="$THALIA_PRESETS"
 
       - name: Publish release assets
         shell: bash

@@ -1,10 +1,8 @@
-export type ReleaseEdition = 'standard' | 'dolp';
 export type ReleaseAssetExtension = 'apk' | 'zip';
 
 export interface ParsedReleaseTag {
   tag: string;
   storedVersion: string;
-  edition: ReleaseEdition;
   gameVersion: string;
   releaseDate?: string;
 }
@@ -21,14 +19,11 @@ export interface ParsedReleaseAsset extends ParsedReleaseVersion {
 
 /** The tag is strict; git ref and source commit checks belong to the caller. */
 export function parseReleaseTag(tag: string): ParsedReleaseTag {
-  const standard = tag.match(/^v(\d+\.\d+\.\d+\.\d+)(?:-(\d{4}))?$/);
-  const dolp = tag.match(/^vdolp-(\d+\.\d+(?:\.\d+){0,2})(?:-(\d{4}))?$/);
-  const match = standard ?? dolp;
-  if (!match) throw new Error(`Expected v<four-part-version>[-MMDD] or vdolp-<version>[-MMDD], found: ${tag}`);
+  const match = tag.match(/^v(\d+\.\d+\.\d+\.\d+)(?:-(\d{4}))?$/);
+  if (!match) throw new Error(`Expected v<four-part-version>[-MMDD], found: ${tag}`);
   return {
     tag,
     storedVersion: tag.slice(1),
-    edition: standard ? 'standard' : 'dolp',
     gameVersion: match[1],
     releaseDate: match[2]
   };
@@ -42,7 +37,6 @@ export function parseStoredReleaseVersion(version: string): ParsedReleaseTag {
 export function parseReleaseVersion(version: string): ParsedReleaseVersion {
   try {
     const parsed = parseReleaseTag(`v${version.trim()}`);
-    if (parsed.edition !== 'standard') return { gameVersion: version };
     return { gameVersion: parsed.gameVersion, releaseDate: parsed.releaseDate };
   } catch {
     return { gameVersion: version };
@@ -66,12 +60,11 @@ export function buildReleaseAssetName(projectName: string, gameVersion: string, 
   return parts.map(safeFileName).join('-');
 }
 
-/** Historical DoLP archives may carry an extra dolp- filename marker. */
 export function parseReleaseAssetName(name: string, release?: ParsedReleaseTag): ParsedReleaseAsset | undefined {
-  const match = name.match(/^DoL-Thalia-(dolp-)?(\d+\.\d+(?:\.\d+){0,2})-([a-z0-9][a-z0-9-]*?)(?:-(\d{4}))?\.(zip|apk)$/i);
+  const match = name.match(/^DoL-Thalia-(\d+\.\d+\.\d+\.\d+)-([a-z0-9][a-z0-9-]*?)(?:-(\d{4}))?\.(zip|apk)$/i);
   if (!match) return undefined;
-  const asset: ParsedReleaseAsset = { gameVersion: match[2], preset: match[3], releaseDate: match[4], extension: match[5].toLowerCase() as ReleaseAssetExtension };
-  if (release && (asset.gameVersion !== release.gameVersion || asset.releaseDate !== release.releaseDate || (match[1] && release.edition !== 'dolp'))) return undefined;
+  const asset: ParsedReleaseAsset = { gameVersion: match[1], preset: match[2], releaseDate: match[3], extension: match[4].toLowerCase() as ReleaseAssetExtension };
+  if (release && (asset.gameVersion !== release.gameVersion || asset.releaseDate !== release.releaseDate)) return undefined;
   return asset;
 }
 
