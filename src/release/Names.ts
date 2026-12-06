@@ -10,6 +10,6 @@ function releaseDate(value?: string): string | undefined {
   if (envDate) return envDate;
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
-  if (/^\d{4}$/.test(trimmed)) return trimmed;
+  if (/^\d{4}(?:\d{4})?$/.test(trimmed)) return trimmed;
   return parseReleaseVersion(trimmed).releaseDate;
 }
