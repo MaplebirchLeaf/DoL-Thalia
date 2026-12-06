@@ -1,0 +1,17 @@
+[package]
+name = "save-codec"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+base64 = "=0.22.1"
+lz-str = "=0.2.1"
+
+[profile.release]
+lto = true
+panic = "abort"
+strip = true

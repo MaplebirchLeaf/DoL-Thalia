@@ -5,6 +5,7 @@ import { dirname, extname, join } from 'node:path';
 import type { ThaliaConfig } from '../config';
 import { minifyJs } from '../infra/Minify';
 import { run } from '../infra/Process';
+import { lzScriptPath, patchLzScript, patchSaveScript, saveScriptPath } from './StorySave';
 
 const SC2_SOURCE_ENTRY = 'src/sugarcube.js';
 const SC2_FORMAT_OUTPUT = 'build/twine2/sugarcube-2/format.js';
@@ -120,9 +121,14 @@ export async function buildStory(config: ThaliaConfig, options: StoryOptions = {
   const sourceFormat = join(sugarcubeRoot, SC2_FORMAT_OUTPUT);
   const outputFormat = storyPath(config.paths.story_format, resolvedOptions);
   await installDependencies(sugarcubeRoot);
-  const restoreSugarCubeSource = await patchSugarCubeSource(sourceEntry, resolvedOptions);
 
+  const restoreSources: Array<() => Promise<void>> = [];
   try {
+    restoreSources.push(await patchSource(sourceEntry, source => patchJQueryStartup(source, resolvedOptions)));
+    if (resolvedOptions.modloaderHook) {
+      restoreSources.push(await patchSource(join(sugarcubeRoot, saveScriptPath), patchSaveScript));
+      restoreSources.push(await patchSource(join(sugarcubeRoot, lzScriptPath), patchLzScript));
+    }
     await run(['node', 'build.js', '-d', '-u', '-b', '2'], { cwd: sugarcubeRoot, quiet: true });
     if (!existsSync(sourceFormat)) throw new Error(`SugarCube format.js not found: ${sourceFormat}`);
     const builtFormat = await readFile(sourceFormat, 'utf8');
@@ -130,7 +136,7 @@ export async function buildStory(config: ThaliaConfig, options: StoryOptions = {
     await mkdir(dirname(outputFormat), { recursive: true });
     await writeFile(outputFormat, compressed, 'utf8');
   } finally {
-    await restoreSugarCubeSource();
+    await Promise.all(restoreSources.map(restore => restore()));
   }
 }
 
@@ -146,10 +152,10 @@ async function installDependencies(projectRoot: string): Promise<void> {
   await run([execPath, 'install'], { cwd: projectRoot, quiet: true });
 }
 
-async function patchSugarCubeSource(sourcePath: string, options: ResolvedStoryOptions): Promise<() => Promise<void>> {
+async function patchSource(sourcePath: string, transform: (source: string) => string | Promise<string>): Promise<() => Promise<void>> {
   if (!existsSync(sourcePath)) throw new Error(`SugarCube source file not found: ${sourcePath}`);
   const source = await readFile(sourcePath, 'utf8');
-  const patched = patchJQueryStartup(source, options);
+  const patched = await transform(source);
   if (patched === source) return async () => {};
   await writeFile(sourcePath, patched, 'utf8');
 
