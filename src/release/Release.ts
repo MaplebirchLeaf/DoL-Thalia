@@ -1,18 +1,17 @@
 import { rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { ThaliaConfig } from '../core/config';
-import { formatSeconds, logDone, logWarn } from '../core/log';
-import { runTimedStep } from '../core/steps';
-import { readReleasePresets, selectReleasePresets, type ReleasePreset } from '../release/presets';
-import { withGameVersion } from '../sources/game-input';
-import { syncModSources } from '../sources/mod-sources';
-import { LOCALIZATION_MOD } from '../sources/localization';
-import { syncGitRepository } from '../sources/vendor';
-import { syncAndBuildBuiltinMods } from './builtin-mods';
-import { buildHtml } from './html';
-import { buildModLoaderTools } from './modloader';
-import { apkBuildStatus, buildApk, buildPlayerZip } from './artifacts';
-import { buildStoryFormat } from './story-format';
+import type { ThaliaConfig } from '../config';
+import { formatSeconds, logDone, logWarn } from '../infra/Log';
+import { runTimedStep } from '../infra/Steps';
+import { readReleasePresets, selectReleasePresets, type ReleasePreset } from './Presets';
+import { withGameVersion } from '../sources/Game';
+import { syncModSources } from '../sources/Mods';
+import { LOCALIZATION_MOD } from '../localization/ModI18N';
+import { Html } from '../build/Html';
+import { Apk } from '../pack/Apk';
+import { Android } from '../pack/Apk/Android';
+import { buildZip } from '../pack/Zip';
+import { LOCAL_STEPS, prepare } from '../build/Setup';
 
 export type ReleaseTarget = 'html' | 'zip' | 'apk';
 
@@ -33,19 +32,15 @@ export async function buildRelease(config: ThaliaConfig, options: BuildReleaseOp
   const presets = await readBuildPresets(config.game.default_mod_list, options.presets, config.paths.mod_list);
   const targets = new Set<ReleaseTarget>(options.targets?.length ? options.targets : ALL_RELEASE_TARGETS);
   const needsHtml = targets.has('html') || targets.has('zip') || targets.has('apk');
-  const apkStatus = targets.has('apk') ? apkBuildStatus(config) : undefined;
+  const android = targets.has('apk') ? new Android(config.apk.toolchain) : undefined;
+  const apkStatus = android?.status();
   if (options.targets?.includes('apk') && !apkStatus?.canBuild) throw new Error(apkStatus?.message);
 
   // Shared toolchain work is done once; version/preset work happens inside the nested loop below.
   if (!isCI() && shouldCleanFullRelease(options)) await runTimedStep('Clean local release outputs', () => cleanReleaseOutputs(config));
   if (!options.skipPrepare) {
-    await runTimedStep('Sync SugarCube', () => syncGitRepository(config.upstreams.sugarcube_vrelnir));
-    await runTimedStep('Sync ModLoader', () => syncGitRepository(config.upstreams.modloader));
-    for (const i10nHook of new Set(presets.map(preset => preset.mods.includes(LOCALIZATION_MOD)))) {
-      await runTimedStep(`Build ${i10nHook ? 'Chinese' : 'English'} Story Format`, () => buildStoryFormat(config, { i10nHook }));
-    }
-    await runTimedStep('Build ModLoader tools', () => buildModLoaderTools(config));
-    await runTimedStep('Build bundled ModLoader mods', () => syncAndBuildBuiltinMods(config));
+    const languages = [...new Set(presets.map(preset => preset.mods.includes(LOCALIZATION_MOD)))];
+    await prepare(config, { steps: LOCAL_STEPS, formats: languages.map(i10nHook => ({ i10nHook })) }, runTimedStep);
   }
 
   for (const version of versions) {
@@ -53,11 +48,11 @@ export async function buildRelease(config: ThaliaConfig, options: BuildReleaseOp
     for (const preset of presets) {
       // Mod source sync is preset-aware so optional packs are downloaded only when needed.
       if (!options.skipModSources) await runTimedStep(`Sync ${version} ${preset.name} mod sources`, () => syncModSources(versionConfig, preset.mods));
-      if (needsHtml) await runTimedStep(`Build ${version} ${preset.name} HTML`, () => buildHtml(versionConfig, { minify: !options.fast, releasePreset: preset }));
-      if (targets.has('zip')) await runTimedStep(`Build ${version} ${preset.name} ZIP`, () => buildPlayerZip(versionConfig, preset));
+      if (needsHtml) await runTimedStep(`Build ${version} ${preset.name} HTML`, () => new Html(versionConfig).build({ minify: !options.fast, releasePreset: preset }));
+      if (targets.has('zip')) await runTimedStep(`Build ${version} ${preset.name} ZIP`, () => buildZip(versionConfig, preset));
 
-      if (apkStatus?.canBuild) {
-        await runTimedStep(`Build ${version} ${preset.name} APK`, () => buildApk(versionConfig, preset));
+      if (android && apkStatus?.canBuild) {
+        await runTimedStep(`Build ${version} ${preset.name} APK`, () => new Apk(versionConfig, android).build(preset));
       } else if (apkStatus) {
         logWarn(`Skip ${version} ${preset.name} APK: ${apkStatus.message}`);
       }

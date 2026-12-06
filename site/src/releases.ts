@@ -1,5 +1,5 @@
 import type { SiteVersion } from './types';
-import { buildReleaseAssetUrl, parseStoredReleaseVersion } from '../../src/release/protocol';
+import { buildReleaseAssetUrl, parseStoredReleaseVersion } from '../../src/release/Protocol';
 
 const REPOSITORY = 'MaplebirchLeaf/DoL-Thalia';
 

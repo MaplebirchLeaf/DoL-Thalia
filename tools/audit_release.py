@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Bundled mods are embedded as base64 in a runtime global; the exact assignment
-# is written by src/builders/html.ts.
+# is written by src/build/Html.ts.
 BUNDLED_MOD_PATTERN = re.compile(r"window\.modDataValueZipList\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 INDEXED_DB_MOD_PATTERN = re.compile(r"window\.modDataValueZipListIndexDB\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 

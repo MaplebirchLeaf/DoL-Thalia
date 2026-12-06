@@ -1,4 +1,4 @@
-import { loadConfig } from '../core/config';
-import { buildOnlinePlay } from '../site/online-play';
+import { loadConfig } from '../config';
+import { buildOnlinePlay } from '../site/Online';
 
 await buildOnlinePlay(await loadConfig());

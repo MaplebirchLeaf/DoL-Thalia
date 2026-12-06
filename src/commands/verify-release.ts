@@ -1,10 +1,10 @@
-import { loadConfig } from '../core/config';
-import { readReleasePresets, selectReleasePresets } from '../release/presets';
-import { verifyReleaseAssets } from '../release/verify';
-import { withGameVersion } from '../sources/game-input';
-import { parseReleaseOptions } from './release-options';
+import { loadConfig } from '../config';
+import { readReleasePresets, selectReleasePresets } from '../release/Presets';
+import { verifyReleaseAssets } from '../release/Verify';
+import { withGameVersion } from '../sources/Game';
+import { releaseOptions } from './Options';
 
-const options = parseReleaseOptions(process.argv.slice(2));
+const options = releaseOptions(process.argv.slice(2));
 if (options.versions?.length !== 1 || !options.presets?.length) throw new Error('verify-release requires one --version and an explicit --presets list');
 const config = withGameVersion(await loadConfig(), options.versions[0]);
 const available = await readReleasePresets(config.paths.mod_list);

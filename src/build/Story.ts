@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execPath } from 'node:process';
-import { dirname, join } from 'node:path';
-import type { ThaliaConfig } from '../core/config';
-import { minifyJs } from '../core/minify';
-import { run } from '../core/process';
-import { withStoryFormatConfig } from './story-format-config';
+import { dirname, extname, join } from 'node:path';
+import type { ThaliaConfig } from '../config';
+import { minifyJs } from '../infra/Minify';
+import { run } from '../infra/Process';
 
 const SC2_SOURCE_ENTRY = 'src/sugarcube.js';
 const SC2_FORMAT_OUTPUT = 'build/twine2/sugarcube-2/format.js';
@@ -13,12 +12,12 @@ const SC2_FORMAT_OUTPUT = 'build/twine2/sugarcube-2/format.js';
 const MODLOADER_HOOK_MARKER = 'DoL-Thalia ModLoader hook';
 const I10N_HOOK_MARKER = 'DoL-Thalia I10n hook';
 
-export interface BuildStoryFormatOptions {
+export interface StoryOptions {
   modloaderHook?: boolean;
   i10nHook?: boolean;
 }
 
-type ResolvedBuildStoryFormatOptions = Required<BuildStoryFormatOptions>;
+type ResolvedStoryOptions = Required<StoryOptions>;
 
 const CHINESE_IDB_L10N_COMPAT = {
   identity: '游戏',
@@ -106,12 +105,20 @@ const CHINESE_IDB_L10N_COMPAT = {
   macroReturnText: '返回/退出'
 };
 
-export async function buildStoryFormat(config: ThaliaConfig, options: BuildStoryFormatOptions = {}): Promise<void> {
-  const resolvedOptions = resolveBuildStoryFormatOptions(options);
+export function storyPath(path: string, options: StoryOptions = {}): string {
+  const extension = extname(path);
+  const stem = extension ? path.slice(0, -extension.length) : path;
+  const hooks = options.modloaderHook === false ? 'plain' : 'modloader';
+  const language = options.i10nHook ? 'chs' : 'en';
+  return `${stem}.${hooks}.${language}${extension}`;
+}
+
+export async function buildStory(config: ThaliaConfig, options: StoryOptions = {}): Promise<void> {
+  const resolvedOptions = resolveOptions(options);
   const sugarcubeRoot = config.upstreams.sugarcube_vrelnir.path;
   const sourceEntry = join(sugarcubeRoot, SC2_SOURCE_ENTRY);
   const sourceFormat = join(sugarcubeRoot, SC2_FORMAT_OUTPUT);
-  const outputFormat = withStoryFormatConfig(config, resolvedOptions).paths.story_format;
+  const outputFormat = storyPath(config.paths.story_format, resolvedOptions);
   await installDependencies(sugarcubeRoot);
   const restoreSugarCubeSource = await patchSugarCubeSource(sourceEntry, resolvedOptions);
 
@@ -119,7 +126,7 @@ export async function buildStoryFormat(config: ThaliaConfig, options: BuildStory
     await run(['node', 'build.js', '-d', '-u', '-b', '2'], { cwd: sugarcubeRoot, quiet: true });
     if (!existsSync(sourceFormat)) throw new Error(`SugarCube format.js not found: ${sourceFormat}`);
     const builtFormat = await readFile(sourceFormat, 'utf8');
-    const compressed = await compressJavaScript(builtFormat);
+    const compressed = await minifyJs(builtFormat);
     await mkdir(dirname(outputFormat), { recursive: true });
     await writeFile(outputFormat, compressed, 'utf8');
   } finally {
@@ -127,7 +134,7 @@ export async function buildStoryFormat(config: ThaliaConfig, options: BuildStory
   }
 }
 
-function resolveBuildStoryFormatOptions(options: BuildStoryFormatOptions): ResolvedBuildStoryFormatOptions {
+function resolveOptions(options: StoryOptions): ResolvedStoryOptions {
   return {
     modloaderHook: options.modloaderHook ?? true,
     i10nHook: options.i10nHook ?? false
@@ -139,7 +146,7 @@ async function installDependencies(projectRoot: string): Promise<void> {
   await run([execPath, 'install'], { cwd: projectRoot, quiet: true });
 }
 
-async function patchSugarCubeSource(sourcePath: string, options: ResolvedBuildStoryFormatOptions): Promise<() => Promise<void>> {
+async function patchSugarCubeSource(sourcePath: string, options: ResolvedStoryOptions): Promise<() => Promise<void>> {
   if (!existsSync(sourcePath)) throw new Error(`SugarCube source file not found: ${sourcePath}`);
   const source = await readFile(sourcePath, 'utf8');
   const patched = patchJQueryStartup(source, options);
@@ -149,7 +156,7 @@ async function patchSugarCubeSource(sourcePath: string, options: ResolvedBuildSt
   return async () => await writeFile(sourcePath, source, 'utf8');
 }
 
-function patchJQueryStartup(source: string, options: ResolvedBuildStoryFormatOptions): string {
+function patchJQueryStartup(source: string, options: ResolvedStoryOptions): string {
   // SugarCube initializes through this startup closure; wrapping it lets ModLoader run first.
   const startText = 'jQuery(() => {';
   const startIndex = source.indexOf(startText);
@@ -178,7 +185,7 @@ function extractMainStartBody(source: string): string | null {
   return source.slice(bodyStart + 1, bodyEnd);
 }
 
-function createStartupWithModLoader(startupBody: string, options: ResolvedBuildStoryFormatOptions): string {
+function createStartupWithModLoader(startupBody: string, options: ResolvedStoryOptions): string {
   const sections = [
     `'use strict';`,
     `/* ${MODLOADER_HOOK_MARKER} */`,
@@ -189,7 +196,7 @@ function createStartupWithModLoader(startupBody: string, options: ResolvedBuildS
   return wrapStartupSource(sections);
 }
 
-function createStartupWithoutModLoader(startupBody: string, options: ResolvedBuildStoryFormatOptions): string {
+function createStartupWithoutModLoader(startupBody: string, options: ResolvedStoryOptions): string {
   const sections = [`'use strict';`, options.i10nHook ? `${createI10nHookSource()}\ninitI10n();` : '', startupBody];
   return wrapStartupSource(sections);
 }
@@ -249,10 +256,6 @@ function removeExistingI10nHook(source: string): string {
   patched = patched.replace(/\.then\(\(\) => \{\s*mainStart\(\);\s*initI10n\(\);\s*\}\)/g, '.then(() => mainStart())');
   patched = patched.replace(/\n\s*initI10n\(\);/g, '');
   return patched.trim();
-}
-
-async function compressJavaScript(source: string): Promise<string> {
-  return minifyJs(source);
 }
 
 function indent(source: string, prefix: string): string {

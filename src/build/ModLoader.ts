@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { ThaliaConfig } from '../core/config';
-import { requireFile } from '../core/fs';
-import { logWarn } from '../core/log';
-import { runShell } from '../core/process';
-import { ensureYarnDependencies } from '../core/build-cache';
+import type { ThaliaConfig } from '../config';
+import { requireFile } from '../infra/Files';
+import { logWarn } from '../infra/Log';
+import { runShell } from '../infra/Process';
+import { ensureYarnDependencies } from '../infra/Cache';
 
 export async function buildModLoaderTools(config: ThaliaConfig): Promise<void> {
   const root = resolve(config.upstreams.modloader.path);
@@ -19,8 +19,8 @@ export async function buildModLoaderTools(config: ThaliaConfig): Promise<void> {
   requireFile(join(root, 'dist-insertTools/packModZip.js'));
 }
 
-export async function readLocalBundledModPaths(modLoaderRoot: string): Promise<string[]> {
-  const targets = await readBundledModPaths(modLoaderRoot);
+export async function localModPaths(modLoaderRoot: string): Promise<string[]> {
+  const targets = await modPaths(modLoaderRoot);
   return targets.filter(target => {
     if (/^[a-z]+:\/\//i.test(target)) {
       logWarn(`Skip remote builtin mod: ${target}`);
@@ -30,7 +30,7 @@ export async function readLocalBundledModPaths(modLoaderRoot: string): Promise<s
   });
 }
 
-export async function readBundledModPaths(modLoaderRoot: string): Promise<string[]> {
+export async function modPaths(modLoaderRoot: string): Promise<string[]> {
   const modListPath = join(modLoaderRoot, 'modList.json');
   if (!existsSync(modListPath)) throw new Error(`modList.json not found: ${modListPath}`);
   const modList = await Bun.file(modListPath).json();

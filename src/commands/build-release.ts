@@ -1,6 +1,6 @@
-import { buildRelease } from '../builders/release';
-import { loadConfig } from '../core/config';
-import { parseReleaseOptions } from './release-options';
+import { buildRelease } from '../release/Release';
+import { loadConfig } from '../config';
+import { releaseOptions } from './Options';
 
-const options = parseReleaseOptions(process.argv.slice(2));
+const options = releaseOptions(process.argv.slice(2));
 await buildRelease(await loadConfig(), options);

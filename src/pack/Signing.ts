@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { platform } from 'node:process';
+import { run } from '../infra/Process';
+import { javaHomePath, type Android } from './Apk/Android';
+
+export const APK_KEYSTORE = 'input/signing/DoL-Thalia.keystore';
+const APK_KEY_ALIAS = 'dol-thalia';
+const APK_KEY_PASSWORD = 'android';
 
 export interface RestoredSigningKeystore {
   encodingLayers: 1 | 2;
@@ -18,7 +26,7 @@ function decodeBase64(encoded: string): Buffer {
 
 async function signingCertificate(path: string): Promise<string | undefined> {
   const keytool = Bun.env.JAVA_HOME ? join(Bun.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'keytool.exe' : 'keytool') : 'keytool';
-  const child = Bun.spawn([keytool, '-J-Duser.language=en', '-J-Duser.country=US', '-list', '-v', '-keystore', path, '-storepass', 'android', '-alias', 'dol-thalia'], {
+  const child = Bun.spawn([keytool, '-J-Duser.language=en', '-J-Duser.country=US', '-list', '-v', '-keystore', path, '-storepass', APK_KEY_PASSWORD, '-alias', APK_KEY_ALIAS], {
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
@@ -32,7 +40,7 @@ async function signingCertificate(path: string): Promise<string | undefined> {
     .toLowerCase();
   if (!fingerprint || !/^[0-9a-f]{64}$/.test(fingerprint)) return undefined;
   // Listing verifies the store password; creating a CSR also verifies access to the private key.
-  const request = Bun.spawn([keytool, '-certreq', '-keystore', path, '-storepass', 'android', '-keypass', 'android', '-alias', 'dol-thalia'], {
+  const request = Bun.spawn([keytool, '-certreq', '-keystore', path, '-storepass', APK_KEY_PASSWORD, '-keypass', APK_KEY_PASSWORD, '-alias', APK_KEY_ALIAS], {
     stdin: 'ignore',
     stdout: 'ignore',
     stderr: 'ignore',
@@ -70,4 +78,68 @@ export async function restoreSigningKeystore(encoded: string, destination: strin
     if (staged) await rm(staged, { force: true });
     await rm(temporaryRoot, { recursive: true, force: true });
   }
+}
+
+export async function signApk(android: Android, unsignedApk: string, outputApk: string): Promise<void> {
+  const keystore = resolve(APK_KEYSTORE);
+  await ensureApkKeystore(keystore);
+  const alignedApk = join(dirname(outputApk), `DoL-Thalia.aligned.apk`);
+  await run([android.tool('zipalign'), '-f', '-p', '4', unsignedApk, alignedApk], { quiet: true });
+  await run(
+    [
+      android.tool('apksigner'),
+      'sign',
+      '--ks',
+      keystore,
+      '--ks-pass',
+      `pass:${APK_KEY_PASSWORD}`,
+      '--key-pass',
+      `pass:${APK_KEY_PASSWORD}`,
+      '--ks-key-alias',
+      APK_KEY_ALIAS,
+      '--out',
+      outputApk,
+      alignedApk
+    ],
+    { quiet: true }
+  );
+  await run([android.tool('apksigner'), 'verify', '--verbose', outputApk], { quiet: true });
+  await run([android.tool('zipalign'), '-c', '-p', '4', outputApk], { quiet: true });
+  await rm(alignedApk, { force: true });
+}
+
+async function ensureApkKeystore(keystore: string): Promise<void> {
+  if (existsSync(keystore)) return;
+  await mkdir(dirname(keystore), { recursive: true });
+  await run(
+    [
+      findKeytoolBin(),
+      '-genkeypair',
+      '-v',
+      '-keystore',
+      keystore,
+      '-storepass',
+      APK_KEY_PASSWORD,
+      '-keypass',
+      APK_KEY_PASSWORD,
+      '-alias',
+      APK_KEY_ALIAS,
+      '-keyalg',
+      'RSA',
+      '-keysize',
+      '2048',
+      '-validity',
+      '10000',
+      '-dname',
+      'CN=DoL Thalia, OU=Thalia, O=MaplebirchLeaf, L=Hong Kong, ST=Hong Kong, C=CN'
+    ],
+    { quiet: true }
+  );
+}
+
+function findKeytoolBin(): string {
+  const javaHome = javaHomePath();
+  const keytool = platform === 'win32' ? 'keytool.exe' : 'keytool';
+  const candidate = javaHome ? join(javaHome, 'bin', keytool) : '';
+  return candidate && existsSync(candidate) ? candidate : keytool;
 }

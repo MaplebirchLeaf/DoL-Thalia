@@ -1,4 +1,4 @@
-import { formatSeconds, logDone, logStep } from './log';
+import { formatSeconds, logDone, logStep } from './Log';
 
 export async function runStep(name: string, action: () => Promise<void>): Promise<void> {
   logStep(name);
