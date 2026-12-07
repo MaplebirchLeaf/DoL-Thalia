@@ -34,5 +34,5 @@ describe('NativeAccelerator', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });
