@@ -1,6 +1,6 @@
-import { buildRelease } from '../release/Release';
+import { ReleasePipeline } from '../release/Release';
 import { loadConfig } from '../config';
 import { releaseOptions } from './Options';
 
 const options = releaseOptions(process.argv.slice(2));
-await buildRelease(await loadConfig(), options);
+await new ReleasePipeline(await loadConfig()).run(options);

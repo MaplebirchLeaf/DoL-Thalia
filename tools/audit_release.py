@@ -29,6 +29,15 @@ from pathlib import Path
 # is written by src/build/Html.ts.
 BUNDLED_MOD_PATTERN = re.compile(r"window\.modDataValueZipList\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 INDEXED_DB_MOD_PATTERN = re.compile(r"window\.modDataValueZipListIndexDB\s*=\s*(\[.*?\])\s*;", re.DOTALL)
+PACK_DECODER_PATTERN = re.compile(
+    r"((?:<script\b[^>]*\bsrc=[\"']\./(?:thalia-p\d+\.js)[\"'][^>]*></script>\s*)+)"
+    r"<script\b[^>]*>\(function\(\)\{var c=window\.__tc\|\|\[\];delete window\.__tc;"
+    r"var o=(\[[^\]]+\]),a=(\"[^\"]+\"),s=(\"[^\"]+\"),.*?window\[(\"(?:modDataValueZipList|modDataValueZipListIndexDB)\")\]=JSON\.parse\(t\);\}\)\(\);</script>",
+    re.DOTALL,
+)
+PACK_SRC_PATTERN = re.compile(r'src=["\']\./(thalia-p\d+\.js)["\']')
+PACK_PUSH_PREFIX = "(window.__tc=window.__tc||[]).push("
+PACK_PUSH_SUFFIX = ");"
 
 APK_SIGNATURE_BLOCK_MAGIC = b"APK Sig Block 42"
 ZIP_LOCAL_HEADER = b"PK\x03\x04"
@@ -77,16 +86,56 @@ def decode_base64(payload: str, label: str) -> bytes:
         raise ValueError(f"{label} is not valid base64: {error}") from error
 
 
+def load_chunked_assignment(html: str, base_dir: Path, target_name: str) -> list | None:
+    for match in PACK_DECODER_PATTERN.finditer(html):
+        target = json.loads(match.group(5))
+        if target != target_name:
+            continue
+        chunk_files = PACK_SRC_PATTERN.findall(match.group(1))
+        order = json.loads(match.group(2))
+        alphabet = json.loads(match.group(3))
+        shuffled = json.loads(match.group(4))
+        if len(chunk_files) != len(order):
+            raise SystemExit(f"error: {target_name} chunk count ({len(chunk_files)}) != order length ({len(order)})")
+        ordered_chunks = [""] * len(order)
+        for index, filename in enumerate(chunk_files):
+            chunk_path = base_dir / filename
+            if not chunk_path.exists():
+                raise SystemExit(f"error: missing chunk file {chunk_path}")
+            raw = chunk_path.read_text(encoding="utf-8")
+            if not (raw.startswith(PACK_PUSH_PREFIX) and raw.endswith(PACK_PUSH_SUFFIX)):
+                raise SystemExit(f"error: invalid chunk wrapper in {chunk_path}")
+            ordered_chunks[order[index]] = json.loads(raw[len(PACK_PUSH_PREFIX) : -len(PACK_PUSH_SUFFIX)])
+        encoded = "".join(ordered_chunks)
+        decoded = encoded.translate(str.maketrans(shuffled, alphabet))
+        try:
+            value = json.loads(decoded)
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"error: decoded {target_name} is not valid JSON: {error}") from error
+        if not isinstance(value, list):
+            raise SystemExit(f"error: decoded {target_name} is not a list")
+        return value
+    return None
+
+
+def load_mod_assignment(html: str, base_dir: Path, pattern: re.Pattern[str], target_name: str, *, optional: bool = False) -> list:
+    if pattern.search(html):
+        return load_json_assignment(html, pattern, f"window.{target_name}")
+    chunked = load_chunked_assignment(html, base_dir, target_name)
+    if chunked is not None:
+        return chunked
+    if optional:
+        return []
+    raise SystemExit(f"error: window.{target_name} assignment not found in HTML")
+
+
 def audit_html(path: Path, report: Report, *, online_play: bool = False) -> None:
     print(f"HTML {path}")
     html = path.read_text(encoding="utf-8", errors="replace")
     report.note(f"{len(html):,} characters")
 
-    bundled = load_json_assignment(html, BUNDLED_MOD_PATTERN, "window.modDataValueZipList")
-    indexed_db = (
-        [] if online_play and not INDEXED_DB_MOD_PATTERN.search(html)
-        else load_json_assignment(html, INDEXED_DB_MOD_PATTERN, "window.modDataValueZipListIndexDB")
-    )
+    bundled = load_mod_assignment(html, path.parent, BUNDLED_MOD_PATTERN, "modDataValueZipList")
+    indexed_db = load_mod_assignment(html, path.parent, INDEXED_DB_MOD_PATTERN, "modDataValueZipListIndexDB", optional=online_play)
 
     if online_play:
         if len(bundled) != 20 or indexed_db:

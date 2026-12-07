@@ -80,32 +80,42 @@ export async function restoreSigningKeystore(encoded: string, destination: strin
   }
 }
 
+/** Aligns and signs Android APK packages using the configured keystore. */
+export class ApkSigner {
+  public constructor(private readonly android: Android) {}
+
+  public async sign(unsignedApk: string, outputApk: string): Promise<void> {
+    const { android } = this;
+    const keystore = resolve(APK_KEYSTORE);
+    await ensureApkKeystore(keystore);
+    const alignedApk = join(dirname(outputApk), `DoL-Thalia.aligned.apk`);
+    await run([android.tool('zipalign'), '-f', '-p', '4', unsignedApk, alignedApk], { quiet: true });
+    await run(
+      [
+        android.tool('apksigner'),
+        'sign',
+        '--ks',
+        keystore,
+        '--ks-pass',
+        `pass:${APK_KEY_PASSWORD}`,
+        '--key-pass',
+        `pass:${APK_KEY_PASSWORD}`,
+        '--ks-key-alias',
+        APK_KEY_ALIAS,
+        '--out',
+        outputApk,
+        alignedApk
+      ],
+      { quiet: true }
+    );
+    await run([android.tool('apksigner'), 'verify', '--verbose', outputApk], { quiet: true });
+    await run([android.tool('zipalign'), '-c', '-p', '4', outputApk], { quiet: true });
+    await rm(alignedApk, { force: true });
+  }
+}
+
 export async function signApk(android: Android, unsignedApk: string, outputApk: string): Promise<void> {
-  const keystore = resolve(APK_KEYSTORE);
-  await ensureApkKeystore(keystore);
-  const alignedApk = join(dirname(outputApk), `DoL-Thalia.aligned.apk`);
-  await run([android.tool('zipalign'), '-f', '-p', '4', unsignedApk, alignedApk], { quiet: true });
-  await run(
-    [
-      android.tool('apksigner'),
-      'sign',
-      '--ks',
-      keystore,
-      '--ks-pass',
-      `pass:${APK_KEY_PASSWORD}`,
-      '--key-pass',
-      `pass:${APK_KEY_PASSWORD}`,
-      '--ks-key-alias',
-      APK_KEY_ALIAS,
-      '--out',
-      outputApk,
-      alignedApk
-    ],
-    { quiet: true }
-  );
-  await run([android.tool('apksigner'), 'verify', '--verbose', outputApk], { quiet: true });
-  await run([android.tool('zipalign'), '-c', '-p', '4', outputApk], { quiet: true });
-  await rm(alignedApk, { force: true });
+  await new ApkSigner(android).sign(unsignedApk, outputApk);
 }
 
 async function ensureApkKeystore(keystore: string): Promise<void> {

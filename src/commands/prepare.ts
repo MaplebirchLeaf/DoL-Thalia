@@ -1,5 +1,5 @@
-import { prepare } from '../build/Setup';
+import { SetupManager } from '../build/Setup';
 import { loadConfig } from '../config';
 import { setupOptions } from './Options';
 
-await prepare(await loadConfig(), setupOptions(process.argv.slice(2)));
+await new SetupManager(await loadConfig()).prepare(setupOptions(process.argv.slice(2)));

@@ -1,6 +1,6 @@
 import { Html } from '../build/Html';
 import { loadConfig } from '../config';
-import { prepare } from '../build/Setup';
+import { SetupManager } from '../build/Setup';
 import { readReleasePreset } from '../release/Presets';
 import { withGameVersion } from '../sources/Game';
 import { syncModSources } from '../sources/Mods';
@@ -22,7 +22,7 @@ if (options.prepare !== 'skip') {
       i10nHook: options.html.modloader !== false && options.html.embedIndexDBMods !== false && preset.mods.includes(LOCALIZATION_MOD)
     }
   ];
-  await prepare(buildConfig, options.prepare);
+  await new SetupManager(buildConfig).prepare(options.prepare);
   if (options.html.modloader !== false && options.html.embedIndexDBMods !== false && !options.prepareExplicit) await syncModSources(buildConfig, preset.mods);
 }
 

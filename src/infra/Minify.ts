@@ -1,11 +1,10 @@
-import { minify } from 'terser';
+import { minify } from 'rolldown/experimental';
 
-/** Minify a JavaScript source string (2 compress passes, mangled, no comments). */
+/** Minify a JavaScript source string using Rust-powered oxc/rolldown minifier. */
 export async function minifyJs(source: string): Promise<string> {
-  const result = await minify(source, {
-    compress: { passes: 2 },
-    mangle: true,
-    format: { comments: false }
+  const result = await minify('script.js', source, {
+    compress: true,
+    mangle: true
   });
   if (!result.code) throw new Error('JS minify failed.');
   return result.code;

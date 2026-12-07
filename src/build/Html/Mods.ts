@@ -4,6 +4,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import type { ThaliaConfig } from '../../config';
+import { NativeAccelerator } from '../../infra/Native';
 import { buildModI18N, LOCALIZATION_MOD } from '../../localization/ModI18N';
 import { patchFramework } from './Framework';
 
@@ -54,32 +55,45 @@ function isModArchive(file: string): boolean {
   return INDEXDB_MOD_EXTENSIONS.some(extension => lower.endsWith(extension));
 }
 
-export async function embedMods(htmlPath: string, modFiles: string[]): Promise<void> {
-  const items: EmbeddedIndexDBMod[] = [];
-  for (const modFile of modFiles) {
-    const data = patchFramework(await readFile(modFile), modFile);
-    items.push({
-      // Runtime-only marker: ModLoader uses it to clean stale bundled IDB mods, but does not store it in IDB.
-      builtin: true,
-      dataParts: splitBase64(Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64')),
-      hash: createHash('sha256').update(data).digest('hex'),
-      name: readModName(data, modFile)
-    });
-  }
-  const script = `<script type="text/javascript">window.modDataValueZipListIndexDB = ${JSON.stringify(items)};</script>`;
-  const html = await readFile(htmlPath, 'utf8');
-  const localListIndex = html.indexOf('window.modDataValueZipList');
-  if (localListIndex !== -1) {
-    const scriptEndIndex = html.indexOf('</script>', localListIndex);
-    if (scriptEndIndex !== -1) {
-      const insertIndex = scriptEndIndex + '</script>'.length;
-      await writeFile(htmlPath, `${html.slice(0, insertIndex)}\n${script}${html.slice(insertIndex)}`, 'utf8');
-      return;
+/** Embeds preset mod archives into the generated HTML for IndexedDB loading. */
+export class ModEmbedder {
+  public async embed(htmlPath: string, modFiles: string[]): Promise<void> {
+    const nativeDigests = await NativeAccelerator.modDigests(modFiles);
+    const items: EmbeddedIndexDBMod[] = [];
+    for (let index = 0; index < modFiles.length; index++) {
+      const modFile = modFiles[index];
+      const raw = await readFile(modFile);
+      const data = patchFramework(raw, modFile);
+      const native = data === raw ? nativeDigests?.[index] : undefined;
+      const base64 = native?.base64 ?? Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
+      const hash = native?.hash ?? createHash('sha256').update(data).digest('hex');
+      items.push({
+        // Runtime-only marker: ModLoader uses it to clean stale bundled IDB mods, but does not store it in IDB.
+        builtin: true,
+        dataParts: splitBase64(base64),
+        hash,
+        name: readModName(data, modFile)
+      });
     }
+    const script = `<script type="text/javascript">window.modDataValueZipListIndexDB = ${JSON.stringify(items)};</script>`;
+    const html = await readFile(htmlPath, 'utf8');
+    const localListIndex = html.indexOf('window.modDataValueZipList');
+    if (localListIndex !== -1) {
+      const scriptEndIndex = html.indexOf('</script>', localListIndex);
+      if (scriptEndIndex !== -1) {
+        const insertIndex = scriptEndIndex + '</script>'.length;
+        await writeFile(htmlPath, `${html.slice(0, insertIndex)}\n${script}${html.slice(insertIndex)}`, 'utf8');
+        return;
+      }
+    }
+    const firstScriptIndex = html.indexOf('<script');
+    if (firstScriptIndex === -1) throw new Error(`Cannot find script insertion point in HTML: ${htmlPath}`);
+    await writeFile(htmlPath, `${html.slice(0, firstScriptIndex)}\n${script}\n${html.slice(firstScriptIndex)}`, 'utf8');
   }
-  const firstScriptIndex = html.indexOf('<script');
-  if (firstScriptIndex === -1) throw new Error(`Cannot find script insertion point in HTML: ${htmlPath}`);
-  await writeFile(htmlPath, `${html.slice(0, firstScriptIndex)}\n${script}\n${html.slice(firstScriptIndex)}`, 'utf8');
+}
+
+export async function embedMods(htmlPath: string, modFiles: string[]): Promise<void> {
+  await new ModEmbedder().embed(htmlPath, modFiles);
 }
 
 function readModName(data: Uint8Array, modFile: string): string {

@@ -11,6 +11,7 @@
     "build:apk": "bun run src/commands/build-release.ts --target=apk",
     "build:all": "bun run src/commands/build-release.ts",
     "check": "tsc --noEmit && oxlint && oxfmt --check",
+    "test": "bun test",
     "audit": "python3 tools/audit_release.py --dist dist",
     "site:dev": "vite --config site/vite.config.ts --host 127.0.0.1",
     "site:data": "bun run src/commands/site-build-data.ts",
@@ -18,7 +19,8 @@
     "site:build": "bun run site:data && vite build --config site/vite.config.ts",
     "site:preview": "vite preview --config site/vite.config.ts --host 127.0.0.1",
     "fix": "oxlint --fix && oxfmt",
-    "build:ready": "bun run src/commands/build-ready.ts"
+    "build:ready": "bun run src/commands/build-ready.ts",
+    "tui": "bun run src/commands/tui.ts"
   },
   "dependencies": {
     "@iarna/toml": "^2.2.5",

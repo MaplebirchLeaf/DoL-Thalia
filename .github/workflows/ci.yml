@@ -32,3 +32,6 @@ jobs:
 
       - name: Check types, lint and formatting
         run: bun run check
+
+      - name: Run unit tests
+        run: bun test

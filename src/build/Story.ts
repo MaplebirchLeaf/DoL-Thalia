@@ -114,7 +114,20 @@ export function storyPath(path: string, options: StoryOptions = {}): string {
   return `${stem}.${hooks}.${language}${extension}`;
 }
 
+/** Compiles SugarCube story formats with optional ModLoader and localization hooks. */
+export class StoryBuilder {
+  public constructor(private readonly config: ThaliaConfig) {}
+
+  public async build(options: StoryOptions = {}): Promise<void> {
+    await compileStoryFormat(this.config, options);
+  }
+}
+
 export async function buildStory(config: ThaliaConfig, options: StoryOptions = {}): Promise<void> {
+  await new StoryBuilder(config).build(options);
+}
+
+async function compileStoryFormat(config: ThaliaConfig, options: StoryOptions = {}): Promise<void> {
   const resolvedOptions = resolveOptions(options);
   const sugarcubeRoot = config.upstreams.sugarcube_vrelnir.path;
   const sourceEntry = join(sugarcubeRoot, SC2_SOURCE_ENTRY);

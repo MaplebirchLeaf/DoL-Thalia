@@ -4,21 +4,34 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { zipSync } from 'fflate';
 import type { ThaliaConfig } from '../config';
 import { logDone } from '../infra/Log';
+import { NativeAccelerator } from '../infra/Native';
 import { artifactName } from '../release/Names';
 import { readReleasePreset, type ReleasePreset } from '../release/Presets';
 
+/** Packages the built HTML directory and sidecar assets into a distributable ZIP archive. */
+export class ZipPacker {
+  public constructor(private readonly config: ThaliaConfig) {}
+
+  public async build(releasePreset?: ReleasePreset): Promise<void> {
+    const { config } = this;
+    const htmlDir = dirname(resolve(config.paths.output_html));
+    const outputZipDir = dirname(resolve(config.paths.output_zip));
+    const preset = releasePreset ?? (await readReleasePreset(config.game.default_mod_list, config.paths.mod_list));
+    if (!existsSync(htmlDir)) throw new Error(`Missing directory: ${htmlDir}`);
+    await mkdir(outputZipDir, { recursive: true });
+    const assetBaseName = artifactName(config, preset.name);
+    const outputZip = join(outputZipDir, `${assetBaseName}.zip`);
+    const usedNative = await NativeAccelerator.zipDirectory(htmlDir, outputZip, assetBaseName, `${assetBaseName}.html`);
+    if (!usedNative) {
+      const files = await readEntries(htmlDir, assetBaseName, `${assetBaseName}.html`);
+      await writeFile(outputZip, zipSync(files, { level: 6 }));
+    }
+    logDone(`ZIP output: ${outputZip}`);
+  }
+}
+
 export async function buildZip(config: ThaliaConfig, releasePreset?: ReleasePreset): Promise<void> {
-  const htmlDir = dirname(resolve(config.paths.output_html));
-  const outputZipDir = dirname(resolve(config.paths.output_zip));
-  const preset = releasePreset ?? (await readReleasePreset(config.game.default_mod_list, config.paths.mod_list));
-  if (!existsSync(htmlDir)) throw new Error(`Missing directory: ${htmlDir}`);
-  await mkdir(outputZipDir, { recursive: true });
-  const assetBaseName = artifactName(config, preset.name);
-  const outputZip = join(outputZipDir, `${assetBaseName}.zip`);
-  const folderName = assetBaseName;
-  const files = await readEntries(htmlDir, folderName, `${assetBaseName}.html`);
-  await writeFile(outputZip, zipSync(files, { level: 6 }));
-  logDone(`ZIP output: ${outputZip}`);
+  await new ZipPacker(config).build(releasePreset);
 }
 
 async function readEntries(root: string, folderName: string, htmlFileName: string): Promise<Record<string, Uint8Array>> {
