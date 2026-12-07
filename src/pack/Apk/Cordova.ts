@@ -68,7 +68,7 @@ async function prepareWww(sourceDir: string, wwwDir: string): Promise<void> {
   await cp(sourceDir, wwwDir, { recursive: true, force: true });
   await writeFile(join(wwwDir, 'custom_cordova_additions.js'), CORDOVA_ADDITIONS, 'utf8');
   await prepareHtml(join(wwwDir, 'index.html'));
-  await splitHtmlAssets(join(wwwDir, 'index.html'));
+  await splitHtmlAssets(join(wwwDir, 'index.html'), { splitModData: true });
 }
 
 async function prepareHtml(indexHtml: string): Promise<void> {
