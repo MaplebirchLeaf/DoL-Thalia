@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { platform } from 'node:process';
@@ -63,7 +63,7 @@ async function ensureProject(config: ThaliaConfig, projectDir: string): Promise<
 }
 
 async function prepareWww(sourceDir: string, wwwDir: string): Promise<void> {
-  // Regenerate Cordova www per build while reusing unchanged img/ to avoid re-copying 19k+ assets.
+  // Refresh the assets so this APK mirrors the current HTML build.
   await syncWwwDirectory(sourceDir, wwwDir, new Set());
   await writeFile(join(wwwDir, 'custom_cordova_additions.js'), CORDOVA_ADDITIONS, 'utf8');
   await prepareHtml(join(wwwDir, 'index.html'));
@@ -165,27 +165,13 @@ async function syncWwwDirectory(sourceDir: string, targetDir: string, preserve: 
   await mkdir(targetDir, { recursive: true });
   const existing = await readdir(targetDir, { withFileTypes: true });
   for (const entry of existing) {
-    if (entry.name === 'img' || preserve.has(entry.name)) continue;
+    if (preserve.has(entry.name)) continue;
     await rm(join(targetDir, entry.name), { recursive: true, force: true });
   }
   const sources = await readdir(sourceDir, { withFileTypes: true });
   for (const entry of sources) {
-    const src = join(sourceDir, entry.name);
-    const dst = join(targetDir, entry.name);
-    if (entry.name === 'img') {
-      if (shouldSyncImages(src, dst)) {
-        await rm(dst, { recursive: true, force: true });
-        await cp(src, dst, { recursive: true, force: true });
-      }
-      continue;
-    }
-    await cp(src, dst, { recursive: true, force: true });
+    await cp(join(sourceDir, entry.name), join(targetDir, entry.name), { recursive: true, force: true });
   }
-}
-
-function shouldSyncImages(sourceImg: string, targetImg: string): boolean {
-  if (!existsSync(targetImg)) return true;
-  return statSync(sourceImg).mtimeMs > statSync(targetImg).mtimeMs;
 }
 
 function command(args: string[]): string[] {

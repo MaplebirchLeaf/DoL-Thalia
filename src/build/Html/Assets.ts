@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -89,8 +89,10 @@ export class HtmlAssetSplitter {
 
     const scriptTags: string[] = [];
     for (const originalIndex of order) {
-      const file = `thalia-p${this.nextPackChunkIndex++}.js`;
-      assets.set(file, `(window.__tc=window.__tc||[]).push(${JSON.stringify(rawChunks[originalIndex])});`);
+      const script = `(window.__tc=window.__tc||[]).push(${JSON.stringify(rawChunks[originalIndex])});`;
+      const hash = createHash('sha256').update(script).digest('hex').slice(0, 12);
+      const file = `thalia-p${this.nextPackChunkIndex++}-${hash}.js`;
+      assets.set(file, script);
       scriptTags.push(`<script${attributes} src="./${file}"></script>`);
     }
 

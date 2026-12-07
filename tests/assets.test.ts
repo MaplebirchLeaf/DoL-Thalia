@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HtmlAssetSplitter } from '../src/build/Html/Assets';
@@ -25,8 +24,8 @@ describe('HtmlAssetSplitter', () => {
 
       expect(splitHtml).not.toContain('UEsDBAoAAAA=');
       expect(splitHtml).not.toContain('测试模组');
-      expect(existsSync(join(dir, 'thalia-p0.js'))).toBe(true);
-      expect(existsSync(join(dir, 'thalia-p1.js'))).toBe(true);
+      expect(splitHtml).toMatch(/\.\/thalia-p0-[0-9a-f]{12}\.js/);
+      expect(splitHtml).toMatch(/\.\/thalia-p1-[0-9a-f]{12}\.js/);
 
       // Simulate browser execution of generated script tags and inline decoders.
       const win: Record<string, unknown> = {};
@@ -47,6 +46,30 @@ describe('HtmlAssetSplitter', () => {
       // Second pass must be idempotent.
       await new HtmlAssetSplitter().split(htmlPath);
       expect(await readFile(htmlPath, 'utf8')).toBe(splitHtml);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('changed chunks use different script URLs across builds', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'thalia-assets-test-'));
+    try {
+      const scripts = [];
+      for (const [name, data] of [
+        ['previous', ['QQ==']],
+        ['current', ['SGVsbG9Xb3JsZA==']]
+      ] as const) {
+        const output = join(dir, name);
+        await mkdir(output);
+        const htmlPath = join(output, 'index.html');
+        await writeFile(htmlPath, `<script>window.modDataValueZipList = ${JSON.stringify(data)};</script>`);
+        await new HtmlAssetSplitter().split(htmlPath);
+        const html = await readFile(htmlPath, 'utf8');
+        const script = html.match(/src="\.\/(thalia-p0-[0-9a-f]{12}\.js)"/)?.[1];
+        expect(script).toBeDefined();
+        scripts.push(script);
+      }
+      expect(scripts[0]).not.toBe(scripts[1]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

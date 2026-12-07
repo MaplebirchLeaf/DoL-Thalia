@@ -9,6 +9,9 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 
+const ZIP_UTF8_FLAG: u16 = 1 << 11;
+const ZIP_DOS_DATE: u16 = 0x0021; // 1980-01-01
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
@@ -106,10 +109,10 @@ fn cmd_zip(args: &[String]) -> Result<(), String> {
         // Local file header (30 bytes)
         writer.write_all(&0x0403_4b50u32.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&20u16.to_le_bytes()).map_err(|e| e.to_string())?;
-        writer.write_all(&0u16.to_le_bytes()).map_err(|e| e.to_string())?;
+        writer.write_all(&ZIP_UTF8_FLAG.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&8u16.to_le_bytes()).map_err(|e| e.to_string())?; // Deflate
         writer.write_all(&0u16.to_le_bytes()).map_err(|e| e.to_string())?;
-        writer.write_all(&0u16.to_le_bytes()).map_err(|e| e.to_string())?;
+        writer.write_all(&ZIP_DOS_DATE.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&entry.crc.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&comp_size.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&entry.uncompressed_size.to_le_bytes()).map_err(|e| e.to_string())?;
@@ -122,10 +125,10 @@ fn cmd_zip(args: &[String]) -> Result<(), String> {
         central_dir.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
         central_dir.extend_from_slice(&20u16.to_le_bytes());
         central_dir.extend_from_slice(&20u16.to_le_bytes());
-        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&ZIP_UTF8_FLAG.to_le_bytes());
         central_dir.extend_from_slice(&8u16.to_le_bytes());
         central_dir.extend_from_slice(&0u16.to_le_bytes());
-        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&ZIP_DOS_DATE.to_le_bytes());
         central_dir.extend_from_slice(&entry.crc.to_le_bytes());
         central_dir.extend_from_slice(&comp_size.to_le_bytes());
         central_dir.extend_from_slice(&entry.uncompressed_size.to_le_bytes());

@@ -18,24 +18,29 @@ import hashlib
 import io
 import json
 import mmap
+import posixpath
 import re
 import struct
 import sys
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 # Bundled mods are embedded as base64 in a runtime global; the exact assignment
 # is written by src/build/Html.ts.
 BUNDLED_MOD_PATTERN = re.compile(r"window\.modDataValueZipList\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 INDEXED_DB_MOD_PATTERN = re.compile(r"window\.modDataValueZipListIndexDB\s*=\s*(\[.*?\])\s*;", re.DOTALL)
+PACK_FILENAME = r"thalia-p\d+(?:-[a-f0-9]{12})?\.js"
 PACK_DECODER_PATTERN = re.compile(
-    r"((?:<script\b[^>]*\bsrc=[\"']\./(?:thalia-p\d+\.js)[\"'][^>]*></script>\s*)+)"
+    rf"((?:<script\b[^>]*\bsrc=[\"']\./(?:{PACK_FILENAME})[\"'][^>]*></script>\s*)+)"
     r"<script\b[^>]*>\(function\(\)\{var c=window\.__tc\|\|\[\];delete window\.__tc;"
     r"var o=(\[[^\]]+\]),a=(\"[^\"]+\"),s=(\"[^\"]+\"),.*?window\[(\"(?:modDataValueZipList|modDataValueZipListIndexDB)\")\]=JSON\.parse\(t\);\}\)\(\);</script>",
     re.DOTALL,
 )
-PACK_SRC_PATTERN = re.compile(r'src=["\']\./(thalia-p\d+\.js)["\']')
+PACK_SRC_PATTERN = re.compile(rf'src=["\']\./({PACK_FILENAME})["\']')
 PACK_PUSH_PREFIX = "(window.__tc=window.__tc||[]).push("
 PACK_PUSH_SUFFIX = ");"
 
@@ -129,10 +134,50 @@ def load_mod_assignment(html: str, base_dir: Path, pattern: re.Pattern[str], tar
     raise SystemExit(f"error: window.{target_name} assignment not found in HTML")
 
 
+class SidecarReferences(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.paths: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in ("script", "link"):
+            return
+        attributes = dict(attrs)
+        if tag == "script":
+            source = attributes.get("src")
+        elif "stylesheet" in (attributes.get("rel") or "").lower().split():
+            source = attributes.get("href")
+        else:
+            return
+        if source:
+            url = urlsplit(source)
+            if not url.scheme and not url.netloc and url.path and not url.path.startswith("/"):
+                self.paths.add(unquote(url.path))
+
+
+def audit_sidecars(html: str, exists: Callable[[str], bool], report: Report) -> None:
+    references = SidecarReferences()
+    references.feed(html)
+    references.close()
+    missing = sorted(path for path in references.paths if not exists(path))
+    if missing:
+        report.fail(f"missing local script or stylesheet: {', '.join(missing)}")
+    elif references.paths:
+        report.ok(f"all {len(references.paths)} local scripts and stylesheets present")
+
+
+def audit_archive_sidecars(archive: zipfile.ZipFile, entry: str, report: Report) -> None:
+    members = {item.filename for item in archive.infolist() if not item.is_dir()}
+    root = posixpath.dirname(entry)
+    html = archive.read(entry).decode("utf-8")
+    audit_sidecars(html, lambda path: posixpath.normpath(posixpath.join(root, path)) in members, report)
+
+
 def audit_html(path: Path, report: Report, *, online_play: bool = False) -> None:
     print(f"HTML {path}")
     html = path.read_text(encoding="utf-8", errors="replace")
     report.note(f"{len(html):,} characters")
+    audit_sidecars(html, lambda name: (path.parent / name).is_file(), report)
 
     bundled = load_mod_assignment(html, path.parent, BUNDLED_MOD_PATTERN, "modDataValueZipList")
     indexed_db = load_mod_assignment(html, path.parent, INDEXED_DB_MOD_PATTERN, "modDataValueZipListIndexDB", optional=online_play)
@@ -243,7 +288,9 @@ def audit_zip(path: Path, report: Report) -> None:
             if not html_members:
                 report.fail("package ZIP has no HTML entry point")
             else:
-                report.ok(f"HTML entry point present: {html_members[0]}")
+                entry = next((name for name in html_members if posixpath.basename(name) in (f"{path.stem}.html", "index.html")), html_members[0])
+                report.ok(f"HTML entry point present: {entry}")
+                audit_archive_sidecars(archive, entry, report)
     except zipfile.BadZipFile:
         report.fail("package ZIP is not readable")
 
@@ -299,6 +346,11 @@ def audit_apk(path: Path, report: Report) -> None:
         return
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
+        entry = "assets/www/index.html"
+        if entry in names:
+            audit_archive_sidecars(archive, entry, report)
+        else:
+            report.fail(f"APK is missing {entry}")
     report.ok(f"{len(names)} entries, readable as ZIP")
 
     if "AndroidManifest.xml" not in names:
