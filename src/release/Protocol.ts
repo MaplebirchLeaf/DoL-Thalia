@@ -19,8 +19,8 @@ export interface ParsedReleaseAsset extends ParsedReleaseVersion {
 
 /** The tag is strict; git ref and source commit checks belong to the caller. */
 export function parseReleaseTag(tag: string): ParsedReleaseTag {
-  const match = tag.match(/^v(\d+\.\d+\.\d+\.\d+)(?:-(\d{4}))?$/);
-  if (!match) throw new Error(`Expected v<four-part-version>[-MMDD], found: ${tag}`);
+  const match = tag.match(/^v(\d+\.\d+\.\d+\.\d+)(?:-(\d{4}(?:\d{4})?))?$/);
+  if (!match) throw new Error(`Expected v<four-part-version> with an optional MMDD or YYYYMMDD suffix, found: ${tag}`);
   return {
     tag,
     storedVersion: tag.slice(1),
@@ -61,7 +61,7 @@ export function buildReleaseAssetName(projectName: string, gameVersion: string, 
 }
 
 export function parseReleaseAssetName(name: string, release?: ParsedReleaseTag): ParsedReleaseAsset | undefined {
-  const match = name.match(/^DoL-Thalia-(\d+\.\d+\.\d+\.\d+)-([a-z0-9][a-z0-9-]*?)(?:-(\d{4}))?\.(zip|apk)$/i);
+  const match = name.match(/^DoL-Thalia-(\d+\.\d+\.\d+\.\d+)-([a-z0-9][a-z0-9-]*?)(?:-(\d{4}(?:\d{4})?))?\.(zip|apk)$/i);
   if (!match) return undefined;
   const asset: ParsedReleaseAsset = { gameVersion: match[1], preset: match[2], releaseDate: match[3], extension: match[4].toLowerCase() as ReleaseAssetExtension };
   if (release && (asset.gameVersion !== release.gameVersion || asset.releaseDate !== release.releaseDate)) return undefined;
