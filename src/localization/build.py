@@ -42,6 +42,35 @@ def read_translations(archive, name, counts):
             if description:
                 entry["translation"] = NPC_CLOTHES_DESCRIPTION.sub(lambda _: description[0], entry["original"], count=1)
                 counts["repaired_npc_clothes_init"] += 1
+    elif name == "raw/base-system/widgets.js.csv.json":
+        # The mirror's clothing label was retired in ParaTranz without a replacement entry.
+        item = "setup.clothes[slot][clothesIndex(slot, clothingArticle)]"
+        original = f"{item}.name_cap,"
+        translation = f"{item}.cn_name_cap ?? {item}.name_cap,"
+        matching = next((entry for entry in entries if entry["original"].strip() == original), None)
+        if matching is None:
+            entries.append({"original": original, "translation": translation})
+        elif matching["translation"].strip() in {"", original}:
+            matching["translation"] = translation
+    elif name == "raw/base-system/overlays/journal.csv.json":
+        # Use one lookup, as in the found-items branch. Repeating the nested index
+        # makes the extra closing brackets look like a changed Twee link delimiter.
+        item = "_museumAntiqueText[_museumKeys[_i]]"
+        for entry in entries:
+            if entry["key"] == "375_5_13_5|":
+                entry["translation"] = entry["translation"].replace(
+                    f"{item}.cn_name || {item}.name.toLowerCase()",
+                    f"(item => item.cn_name || item.name.toLowerCase())({item})",
+                    1,
+                )
+    elif name == "raw/overworld-forest/loc-forestshop/gwylan-clothes.csv.json":
+        # Keep the gem's saved value and evaluate the display expression as Twee.
+        display = ('$mine.heldGem.replace("small","小").replace("medium","中").replace("large","大")'
+                   '.replace("gem","宝石").replace("crystal","水晶")')
+        localized = display.replace('"small"', '"small "').replace('"medium"', '"medium "').replace('"large"', '"large "')
+        for entry in entries:
+            if entry["key"] == "1681_5_13_5|":
+                entry["translation"] = entry["translation"].replace(f"一颗{display}", f"一颗<<= {localized}>>", 1)
     for entry in entries:
         if "setup.T.npcClothesItems[" in entry["translation"]:
             entry["translation"] = entry["translation"].replace("setup.T.npcClothesItems[", "setup.npcClothesItems?.[")
