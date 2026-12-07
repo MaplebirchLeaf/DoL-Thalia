@@ -18,17 +18,31 @@ import hashlib
 import io
 import json
 import mmap
+import posixpath
 import re
 import struct
 import sys
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 # Bundled mods are embedded as base64 in a runtime global; the exact assignment
 # is written by src/build/Html.ts.
 BUNDLED_MOD_PATTERN = re.compile(r"window\.modDataValueZipList\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 INDEXED_DB_MOD_PATTERN = re.compile(r"window\.modDataValueZipListIndexDB\s*=\s*(\[.*?\])\s*;", re.DOTALL)
+PACK_FILENAME = r"thalia-p\d+(?:-[a-f0-9]{12})?\.js"
+PACK_DECODER_PATTERN = re.compile(
+    rf"((?:<script\b[^>]*\bsrc=[\"']\./(?:{PACK_FILENAME})[\"'][^>]*></script>\s*)+)"
+    r"<script\b[^>]*>\(function\(\)\{var c=window\.__tc\|\|\[\];delete window\.__tc;"
+    r"var o=(\[[^\]]+\]),a=(\"[^\"]+\"),s=(\"[^\"]+\"),.*?window\[(\"(?:modDataValueZipList|modDataValueZipListIndexDB)\")\]=JSON\.parse\(t\);\}\)\(\);</script>",
+    re.DOTALL,
+)
+PACK_SRC_PATTERN = re.compile(rf'src=["\']\./({PACK_FILENAME})["\']')
+PACK_PUSH_PREFIX = "(window.__tc=window.__tc||[]).push("
+PACK_PUSH_SUFFIX = ");"
 
 APK_SIGNATURE_BLOCK_MAGIC = b"APK Sig Block 42"
 ZIP_LOCAL_HEADER = b"PK\x03\x04"
@@ -77,16 +91,96 @@ def decode_base64(payload: str, label: str) -> bytes:
         raise ValueError(f"{label} is not valid base64: {error}") from error
 
 
+def load_chunked_assignment(html: str, base_dir: Path, target_name: str) -> list | None:
+    for match in PACK_DECODER_PATTERN.finditer(html):
+        target = json.loads(match.group(5))
+        if target != target_name:
+            continue
+        chunk_files = PACK_SRC_PATTERN.findall(match.group(1))
+        order = json.loads(match.group(2))
+        alphabet = json.loads(match.group(3))
+        shuffled = json.loads(match.group(4))
+        if len(chunk_files) != len(order):
+            raise SystemExit(f"error: {target_name} chunk count ({len(chunk_files)}) != order length ({len(order)})")
+        ordered_chunks = [""] * len(order)
+        for index, filename in enumerate(chunk_files):
+            chunk_path = base_dir / filename
+            if not chunk_path.exists():
+                raise SystemExit(f"error: missing chunk file {chunk_path}")
+            raw = chunk_path.read_text(encoding="utf-8")
+            if not (raw.startswith(PACK_PUSH_PREFIX) and raw.endswith(PACK_PUSH_SUFFIX)):
+                raise SystemExit(f"error: invalid chunk wrapper in {chunk_path}")
+            ordered_chunks[order[index]] = json.loads(raw[len(PACK_PUSH_PREFIX) : -len(PACK_PUSH_SUFFIX)])
+        encoded = "".join(ordered_chunks)
+        decoded = encoded.translate(str.maketrans(shuffled, alphabet))
+        try:
+            value = json.loads(decoded)
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"error: decoded {target_name} is not valid JSON: {error}") from error
+        if not isinstance(value, list):
+            raise SystemExit(f"error: decoded {target_name} is not a list")
+        return value
+    return None
+
+
+def load_mod_assignment(html: str, base_dir: Path, pattern: re.Pattern[str], target_name: str, *, optional: bool = False) -> list:
+    if pattern.search(html):
+        return load_json_assignment(html, pattern, f"window.{target_name}")
+    chunked = load_chunked_assignment(html, base_dir, target_name)
+    if chunked is not None:
+        return chunked
+    if optional:
+        return []
+    raise SystemExit(f"error: window.{target_name} assignment not found in HTML")
+
+
+class SidecarReferences(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.paths: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in ("script", "link"):
+            return
+        attributes = dict(attrs)
+        if tag == "script":
+            source = attributes.get("src")
+        elif "stylesheet" in (attributes.get("rel") or "").lower().split():
+            source = attributes.get("href")
+        else:
+            return
+        if source:
+            url = urlsplit(source)
+            if not url.scheme and not url.netloc and url.path and not url.path.startswith("/"):
+                self.paths.add(unquote(url.path))
+
+
+def audit_sidecars(html: str, exists: Callable[[str], bool], report: Report) -> None:
+    references = SidecarReferences()
+    references.feed(html)
+    references.close()
+    missing = sorted(path for path in references.paths if not exists(path))
+    if missing:
+        report.fail(f"missing local script or stylesheet: {', '.join(missing)}")
+    elif references.paths:
+        report.ok(f"all {len(references.paths)} local scripts and stylesheets present")
+
+
+def audit_archive_sidecars(archive: zipfile.ZipFile, entry: str, report: Report) -> None:
+    members = {item.filename for item in archive.infolist() if not item.is_dir()}
+    root = posixpath.dirname(entry)
+    html = archive.read(entry).decode("utf-8")
+    audit_sidecars(html, lambda path: posixpath.normpath(posixpath.join(root, path)) in members, report)
+
+
 def audit_html(path: Path, report: Report, *, online_play: bool = False) -> None:
     print(f"HTML {path}")
     html = path.read_text(encoding="utf-8", errors="replace")
     report.note(f"{len(html):,} characters")
+    audit_sidecars(html, lambda name: (path.parent / name).is_file(), report)
 
-    bundled = load_json_assignment(html, BUNDLED_MOD_PATTERN, "window.modDataValueZipList")
-    indexed_db = (
-        [] if online_play and not INDEXED_DB_MOD_PATTERN.search(html)
-        else load_json_assignment(html, INDEXED_DB_MOD_PATTERN, "window.modDataValueZipListIndexDB")
-    )
+    bundled = load_mod_assignment(html, path.parent, BUNDLED_MOD_PATTERN, "modDataValueZipList")
+    indexed_db = load_mod_assignment(html, path.parent, INDEXED_DB_MOD_PATTERN, "modDataValueZipListIndexDB", optional=online_play)
 
     if online_play:
         if len(bundled) != 20 or indexed_db:
@@ -194,7 +288,9 @@ def audit_zip(path: Path, report: Report) -> None:
             if not html_members:
                 report.fail("package ZIP has no HTML entry point")
             else:
-                report.ok(f"HTML entry point present: {html_members[0]}")
+                entry = next((name for name in html_members if posixpath.basename(name) in (f"{path.stem}.html", "index.html")), html_members[0])
+                report.ok(f"HTML entry point present: {entry}")
+                audit_archive_sidecars(archive, entry, report)
     except zipfile.BadZipFile:
         report.fail("package ZIP is not readable")
 
@@ -250,6 +346,11 @@ def audit_apk(path: Path, report: Report) -> None:
         return
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
+        entry = "assets/www/index.html"
+        if entry in names:
+            audit_archive_sidecars(archive, entry, report)
+        else:
+            report.fail(f"APK is missing {entry}")
     report.ok(f"{len(names)} entries, readable as ZIP")
 
     if "AndroidManifest.xml" not in names:

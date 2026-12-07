@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { platform } from 'node:process';
 import type { ThaliaConfig } from '../../config';
@@ -63,9 +63,8 @@ async function ensureProject(config: ThaliaConfig, projectDir: string): Promise<
 }
 
 async function prepareWww(sourceDir: string, wwwDir: string): Promise<void> {
-  // Regenerate Cordova www per build so APK assets match the latest HTML output.
-  await rm(wwwDir, { recursive: true, force: true });
-  await cp(sourceDir, wwwDir, { recursive: true, force: true });
+  // Refresh the assets so this APK mirrors the current HTML build.
+  await syncWwwDirectory(sourceDir, wwwDir, new Set());
   await writeFile(join(wwwDir, 'custom_cordova_additions.js'), CORDOVA_ADDITIONS, 'utf8');
   await prepareHtml(join(wwwDir, 'index.html'));
   await splitHtmlAssets(join(wwwDir, 'index.html'), { splitModData: true });
@@ -159,8 +158,20 @@ async function pluginFilesMatch(sourceDir: string, installedDir: string, files: 
 async function syncWww(projectDir: string): Promise<void> {
   const source = join(projectDir, 'www');
   const target = join(projectDir, ANDROID_PLATFORM_DIR, 'app/src/main/assets/www');
-  await mkdir(target, { recursive: true });
-  await cp(source, target, { recursive: true, force: true });
+  await syncWwwDirectory(source, target, new Set(['cordova.js', 'cordova_plugins.js', 'plugins']));
+}
+
+async function syncWwwDirectory(sourceDir: string, targetDir: string, preserve: Set<string>): Promise<void> {
+  await mkdir(targetDir, { recursive: true });
+  const existing = await readdir(targetDir, { withFileTypes: true });
+  for (const entry of existing) {
+    if (preserve.has(entry.name)) continue;
+    await rm(join(targetDir, entry.name), { recursive: true, force: true });
+  }
+  const sources = await readdir(sourceDir, { withFileTypes: true });
+  for (const entry of sources) {
+    await cp(join(sourceDir, entry.name), join(targetDir, entry.name), { recursive: true, force: true });
+  }
 }
 
 function command(args: string[]): string[] {
