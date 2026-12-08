@@ -13,25 +13,25 @@ asset_extensions = [".mod.zip", ".modpack"]
 
 [mod_sources.deadwood-reblooms]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.1"
+release_tag = "v3.1.3"
 asset_keywords = ["deadwood-reblooms-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-audio]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.1"
+release_tag = "v3.1.3"
 asset_keywords = ["deadwood-reblooms-audio-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-fem-goose]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.1"
+release_tag = "v3.1.3"
 asset_keywords = ["deadwood-reblooms-fem-goose-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-mysterious]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.1"
+release_tag = "v3.1.3"
 asset_keywords = ["deadwood-reblooms-mysterious-0.5.13.8"]
 asset_extensions = [".modpack"]
 
