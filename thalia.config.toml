@@ -60,6 +60,12 @@ release_tag = "assets"
 asset_keywords = ["NPC.Sidebar.Portraits"]
 asset_extensions = [".zip"]
 
+[mod_sources.CombatBody]
+repository = "MaplebirchLeaf/DoL-Thalia-Assets"
+release_tag = "assets"
+asset_keywords = ["CombatBody_v1.0.0"]
+asset_extensions = [".zip"]
+
 [upstreams.sugarcube_vrelnir]
 url = "https://gitgud.io/Vrelnir/sugarcube-2"
 ref = "378d9b950a4bf9ddbeb9fe21692acdd7659b6dc3"
