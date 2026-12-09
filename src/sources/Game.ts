@@ -4,6 +4,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import type { ThaliaConfig } from '../config';
 import { downloadFile, fetchOk } from '../infra/Download';
 import { requireFile } from '../infra/Files';
+import { logWarn } from '../infra/Log';
 import { run } from '../infra/Process';
 import { extractZipSafe } from '../infra/Zip';
 import { parseReleaseVersion } from '../release/Protocol';
@@ -65,11 +66,21 @@ export class Game {
   private async vanilla(): Promise<string> {
     const output = join(this.cache, `Degrees of Lewdity ${this.version}.zip`);
     if (existsSync(output)) return output;
-    const response = await fetchOk('https://www.vrelnir.com/', { label: 'Vrelnir official download page' });
-    const url = findOfficialZip(await response.text(), this.version);
-    if (!url) return this.html();
-    await downloadFile(url, output);
-    return output;
+    try {
+      const response = await fetchOk('https://www.vrelnir.com/', {
+        label: 'Vrelnir official download page',
+        signal: AbortSignal.timeout(10_000)
+      });
+      const url = findOfficialZip(await response.text(), this.version);
+      if (url) {
+        await downloadFile(url, output, { signal: AbortSignal.timeout(120_000) });
+        return output;
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      logWarn(`Official DoL download failed (${reason}). Compiling the ${this.version} source tag.`);
+    }
+    return this.html();
   }
 }
 

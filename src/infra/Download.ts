@@ -9,6 +9,8 @@ export interface DownloadOptions {
   label?: string;
   /** Send the GitHub token when one is configured (release asset downloads). */
   githubAuth?: boolean;
+  /** Cancel the request or download when this signal aborts. */
+  signal?: AbortSignal;
 }
 
 /** Default headers shared by every outbound request. */
@@ -38,7 +40,8 @@ export async function fetchOk(url: string, options: DownloadOptions = {}): Promi
       ...defaultHeaders(),
       ...(options.githubAuth ? githubHeaders() : {}),
       ...options.headers
-    }
+    },
+    signal: options.signal
   });
   if (!response.ok) throw new Error(`Download failed (${response.status}): ${options.label ?? url}`);
   return response;
