@@ -52,6 +52,23 @@ def read_translations(archive, name, counts):
             entries.append({"original": original, "translation": translation})
         elif matching["translation"].strip() in {"", original}:
             matching["translation"] = translation
+    elif name == "raw/base-system/overlays/cheats.csv.json":
+        # The options rule can bind even when its separate listbox initializer cannot.
+        options = next((entry for entry in entries
+                        if entry["original"].strip() == "<<optionsfrom setup.clothingLayer.body>>"
+                        and entry["translation"].strip() == "<<optionsfrom _clothingLayerBodyCN>>"), None)
+        if options:
+            options["translation"] = options["original"]
+            for entry in entries:
+                labels = re.search(r"<<set _clothingLayerBodyCNMapping to (\{[^}\n]+\})>>", entry["translation"])
+                if labels:
+                    options["translation"] = (
+                        "<<optionsfrom (labels => Object.fromEntries(setup.clothingLayer.body"
+                        f".map(slot => [labels[slot] ?? slot, slot])))({labels[1]})>>"
+                    )
+                    entry["translation"] = entry["original"]
+                    break
+            counts["repaired_cheat_clothing_options"] += 1
     elif name == "raw/base-system/overlays/journal.csv.json":
         # Use one lookup, as in the found-items branch. Repeating the nested index
         # makes the extra closing brackets look like a changed Twee link delimiter.
