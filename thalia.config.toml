@@ -101,6 +101,6 @@ gradle = "8.13"
 [localization_data]
 repository = "MaplebirchLeaf/DoL-Thalia-Assets"
 release_tag = "assets"
-asset_name = "0.5.13.8-chs-20261209.zip"
-sha256 = "4798176a9c30c4eb9c41328b746c0671a87f204bf4522d55fea27c8f6327a27e"
+asset_name = "0.5.13.8-chs-20261209-r2.zip"
+sha256 = "56c7cfb0802146b0951c174d549adffa6f2bb3a4b78d54bf50c0ef11b0a2f791"
 game_version = "0.5.13.8"
