@@ -24,8 +24,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
@@ -47,28 +49,12 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
 
-      - name: Ensure release tag
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git fetch --tags --force
-          if ! git rev-parse -q --verify "refs/tags/$THALIA_RELEASE_TAG" >/dev/null; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f ref="refs/tags/$THALIA_RELEASE_TAG" -f sha="$(git rev-parse HEAD)" >/dev/null
-            git fetch --tags --force
-          fi
-          test "$(git rev-parse "refs/tags/$THALIA_RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)" || { echo "Release tag does not match the source commit." >&2; exit 1; }
-
       - name: Check private resource access
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_MODS_TOKEN }}
         run: |
           test -n "$GH_TOKEN" || { echo "Missing PRIVATE_MODS_TOKEN secret." >&2; exit 1; }
           gh release view assets --repo MaplebirchLeaf/DoL-Thalia-Assets >/dev/null
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -99,27 +85,81 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PRIVATE_MODS_TOKEN || github.token }}
           THALIA_MOD_PROXY_URL: ${{ vars.THALIA_MOD_PROXY_URL }}
 
-      - name: Audit release artifacts
-        run: bun run audit
-
       - name: Verify expected release assets
         run: bun run src/commands/verify-release.ts --version="$THALIA_GAME_VERSION" --presets="$THALIA_PRESETS"
 
-      - name: Publish release assets
+      - name: Build online play
+        run: |
+          bun run site:play
+          tar -czf dist/online-play.tar.gz -C site/public play
+
+      - name: Save release build
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build
+          path: |
+            dist/zip/*.zip
+            dist/apk/*.apk
+            dist/online-play.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Validate release tag and source commit
+        run: bun run src/commands/release-plan.ts
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+
+      - name: Restore release build
+        uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: dist
+
+      - name: Audit release artifacts
+        run: bun run audit
+
+      - name: Ensure release tag
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mapfile -t assets < <(find dist/zip dist/apk -maxdepth 1 -type f \( -name '*.zip' -o -name '*.apk' \) -print | sort)
-          test ${#assets[@]} -gt 0 || { echo "No release assets found in dist/zip or dist/apk." >&2; exit 1; }
+          ref="refs/tags/$THALIA_RELEASE_TAG"
+          commit="$(git rev-parse HEAD)"
+          release_commit() {
+            git ls-remote --tags origin "$ref" "$ref^{}" |
+              awk 'NR == 1 { sha = $1 } $2 ~ /\^\{\}$/ { sha = $1 } END { print sha }'
+          }
+          remote_commit="$(release_commit)"
+          if [[ -z "$remote_commit" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="$ref" -f sha="$commit" >/dev/null
+            remote_commit="$(release_commit)"
+          fi
+          test "$remote_commit" = "$commit" || { echo "Release tag does not match the source commit." >&2; exit 1; }
 
-          # Checkout may peel annotated tags into a local commit ref.
-          git fetch --tags --force
-          test "$(git rev-parse "refs/tags/$THALIA_RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)" || { echo "Release tag changed after validation." >&2; exit 1; }
-          gh release view "$THALIA_RELEASE_TAG" >/dev/null 2>&1 || \
-            gh release create "$THALIA_RELEASE_TAG" --verify-tag --title "$THALIA_RELEASE_TAG" --draft --generate-notes
-          gh release upload "$THALIA_RELEASE_TAG" "${assets[@]}" --clobber
-          gh release edit "$THALIA_RELEASE_TAG" --draft=false
+      - name: Publish release assets
+        run: bun run src/commands/publish-release.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Remove superseded release and tag
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.supersedes != '' }}
@@ -130,11 +170,14 @@ jobs:
           test "$SUPERSEDED_TAG" != "$THALIA_RELEASE_TAG"
           gh release delete --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes -- "$SUPERSEDED_TAG"
 
-      - name: Build online play
-        run: bun run site:play
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
 
       - name: Build site
-        run: bun run site:build
+        run: |
+          mkdir -p site/public
+          tar -xzf dist/online-play.tar.gz -C site/public
+          bun run site:build
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
