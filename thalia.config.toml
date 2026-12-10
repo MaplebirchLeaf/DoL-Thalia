@@ -13,25 +13,25 @@ asset_extensions = [".mod.zip", ".modpack"]
 
 [mod_sources.deadwood-reblooms]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.5"
+release_tag = "v3.1.6"
 asset_keywords = ["deadwood-reblooms-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-audio]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.5"
+release_tag = "v3.1.6"
 asset_keywords = ["deadwood-reblooms-audio-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-fem-goose]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.5"
+release_tag = "v3.1.6"
 asset_keywords = ["deadwood-reblooms-fem-goose-0.5.13.8"]
 asset_extensions = [".modpack"]
 
 [mod_sources.deadwood-reblooms-mysterious]
 repository = "MaplebirchLeaf/Deadwood-Reblooms"
-release_tag = "v3.1.5"
+release_tag = "v3.1.6"
 asset_keywords = ["deadwood-reblooms-mysterious-0.5.13.8"]
 asset_extensions = [".modpack"]
 
@@ -101,6 +101,6 @@ gradle = "8.13"
 [localization_data]
 repository = "MaplebirchLeaf/DoL-Thalia-Assets"
 release_tag = "assets"
-asset_name = "0.5.13.8-chs-20261209-r7.zip"
-sha256 = "4c33552a02be72309c6b67e801d7bfae9d03277e09096b1714fa54b1da7ae195"
+asset_name = "0.5.13.8-chs-20261210.zip"
+sha256 = "75f3fc2f79b8328d8c603668bfce8a058d2837f1868d07ffa648a8abe3c70d10"
 game_version = "0.5.13.8"
