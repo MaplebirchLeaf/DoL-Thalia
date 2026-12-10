@@ -17,7 +17,6 @@ export interface ParsedReleaseAsset extends ParsedReleaseVersion {
   extension: ReleaseAssetExtension;
 }
 
-/** The tag is strict; git ref and source commit checks belong to the caller. */
 export function parseReleaseTag(tag: string): ParsedReleaseTag {
   const match = tag.match(/^v(\d+\.\d+\.\d+\.\d+)(?:-(\d{4}(?:\d{4})?))?$/);
   if (!match) throw new Error(`Expected v<four-part-version> with an optional MMDD or YYYYMMDD suffix, found: ${tag}`);
@@ -33,7 +32,6 @@ export function parseStoredReleaseVersion(version: string): ParsedReleaseTag {
   return parseReleaseTag(`v${version}`);
 }
 
-/** Preserve the builder's legacy bare standard-version parsing contract. */
 export function parseReleaseVersion(version: string): ParsedReleaseVersion {
   try {
     const parsed = parseReleaseTag(`v${version.trim()}`);

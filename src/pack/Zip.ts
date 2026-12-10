@@ -8,7 +8,6 @@ import { NativeAccelerator } from '../infra/Native';
 import { artifactName } from '../release/Names';
 import { readReleasePreset, type ReleasePreset } from '../release/Presets';
 
-/** Packages the built HTML directory and sidecar assets into a distributable ZIP archive. */
 export class ZipPacker {
   public constructor(private readonly config: ThaliaConfig) {}
 

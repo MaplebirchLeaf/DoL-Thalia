@@ -106,7 +106,6 @@ fn cmd_zip(args: &[String]) -> Result<(), String> {
         let name_len = u16::try_from(name_bytes.len()).map_err(|_| "zip path too long".to_string())?;
         let comp_size = u32::try_from(entry.compressed.len()).map_err(|_| "compressed entry too large".to_string())?;
 
-        // Local file header (30 bytes)
         writer.write_all(&0x0403_4b50u32.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&20u16.to_le_bytes()).map_err(|e| e.to_string())?;
         writer.write_all(&ZIP_UTF8_FLAG.to_le_bytes()).map_err(|e| e.to_string())?;
@@ -121,7 +120,6 @@ fn cmd_zip(args: &[String]) -> Result<(), String> {
         writer.write_all(name_bytes).map_err(|e| e.to_string())?;
         writer.write_all(&entry.compressed).map_err(|e| e.to_string())?;
 
-        // Central directory header (46 bytes)
         central_dir.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
         central_dir.extend_from_slice(&20u16.to_le_bytes());
         central_dir.extend_from_slice(&20u16.to_le_bytes());
@@ -150,7 +148,6 @@ fn cmd_zip(args: &[String]) -> Result<(), String> {
     let count = u16::try_from(entries.len()).map_err(|_| "too many entries".to_string())?;
 
     writer.write_all(&central_dir).map_err(|e| e.to_string())?;
-    // End of central directory (22 bytes)
     writer.write_all(&0x0605_4b50u32.to_le_bytes()).map_err(|e| e.to_string())?;
     writer.write_all(&0u16.to_le_bytes()).map_err(|e| e.to_string())?;
     writer.write_all(&0u16.to_le_bytes()).map_err(|e| e.to_string())?;

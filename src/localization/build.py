@@ -1,5 +1,3 @@
-"""Bind a private ParaTranz export to passages and files in the vanilla HTML."""
-
 import argparse
 from bisect import bisect_left
 from collections import Counter, defaultdict
@@ -24,7 +22,6 @@ BATCH_BYTES = 512 * 1024
 def read_translations(archive, name, counts):
     entries = json.loads(archive.read(name))
     if name == "raw/base-combat/man-combat.csv.json":
-        # This exported entry is bound to two identical lines in 0.5.13.8.
         anchor = "<<set $speechAnusImminent to 1>>"
         closing = "<</if>>"
         for entry in entries:
@@ -37,13 +34,11 @@ def read_translations(archive, name, counts):
         for entry in entries:
             if entry["key"] != "687_5_6_4|" or "T._ohno_ohno_ohnonono" not in entry["translation"]:
                 continue
-            # Keep the label without the export's code that closes the outfit array early.
             description = NPC_CLOTHES_DESCRIPTION.search(entry["translation"])
             if description:
                 entry["translation"] = NPC_CLOTHES_DESCRIPTION.sub(lambda _: description[0], entry["original"], count=1)
                 counts["repaired_npc_clothes_init"] += 1
     elif name == "raw/base-system/widgets.js.csv.json":
-        # The mirror's clothing label was retired in ParaTranz without a replacement entry.
         item = "setup.clothes[slot][clothesIndex(slot, clothingArticle)]"
         original = f"{item}.name_cap,"
         translation = f"{item}.cn_name_cap ?? {item}.name_cap,"
@@ -53,7 +48,6 @@ def read_translations(archive, name, counts):
         elif matching["translation"].strip() in {"", original}:
             matching["translation"] = translation
     elif name == "raw/base-system/overlays/cheats.csv.json":
-        # The options rule can bind even when its separate listbox initializer cannot.
         options = next((entry for entry in entries
                         if entry["original"].strip() == "<<optionsfrom setup.clothingLayer.body>>"
                         and entry["translation"].strip() == "<<optionsfrom _clothingLayerBodyCN>>"), None)
@@ -70,8 +64,6 @@ def read_translations(archive, name, counts):
                     break
             counts["repaired_cheat_clothing_options"] += 1
     elif name == "raw/base-system/overlays/journal.csv.json":
-        # Use one lookup, as in the found-items branch. Repeating the nested index
-        # makes the extra closing brackets look like a changed Twee link delimiter.
         item = "_museumAntiqueText[_museumKeys[_i]]"
         for entry in entries:
             if entry["key"] == "375_5_13_5|":
@@ -81,7 +73,6 @@ def read_translations(archive, name, counts):
                     1,
                 )
     elif name == "raw/overworld-forest/loc-forestshop/gwylan-clothes.csv.json":
-        # Keep the gem's saved value and evaluate the display expression as Twee.
         display = ('$mine.heldGem.replace("small","小").replace("medium","中").replace("large","大")'
                    '.replace("gem","宝石").replace("crystal","水晶")')
         localized = display.replace('"small"', '"small "').replace('"medium"', '"medium "').replace('"large"', '"large "')
@@ -99,7 +90,6 @@ def publish_npc_clothes_items(scripts, source):
     anchor = "\tsetup.npcClothesSets = ["
     position = source.index(anchor)
     offset = len(source[:position].encode("utf-16-le")) // 2
-    # Keep the localized garment descriptions available after SugarCube resets T.
     replacement = "\tsetup.npcClothesItems = T.npcClothesItems;\n" + anchor
     scripts[NPC_CLOTHES_SCRIPT].append((offset, anchor, replacement))
     scripts[NPC_CLOTHES_SCRIPT].sort(key=lambda rule: rule[0])
@@ -295,7 +285,6 @@ def write_batches(stream, tables):
     size = 2
     for kind, rules_by_name in tables.items():
         for name, rules in rules_by_name.items():
-            # Keep each target's ordered rules together when reading a batch.
             row = json.dumps((kind, name, rules), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             if rows and size + len(row) + 1 > BATCH_BYTES:
                 stream.write(b"[" + b",".join(rows) + b"]\n")
@@ -310,7 +299,6 @@ def write_batches(stream, tables):
 def check_scripts(files, table):
     translated = {}
     for name, rules in table.items():
-        # The offsets used by the player are UTF-16 code units.
         source = files[name].encode("utf-16-le")
         parts = []
         cursor = 0
@@ -334,7 +322,7 @@ def check_scripts(files, table):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Bind a private ParaTranz export to passages and files in the vanilla HTML.")
     for arg in ("raw", "source", "html", "output"):
         parser.add_argument(f"--{arg}", type=Path, required=True)
     args = parser.parse_args()

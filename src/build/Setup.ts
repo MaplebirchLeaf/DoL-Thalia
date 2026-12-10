@@ -18,7 +18,6 @@ export const DEFAULT_STEPS: SetupStep[] = ['sugarcube', 'modloader', 'mod-source
 export const VANILLA_STEPS: SetupStep[] = ['sugarcube', 'modloader', 'story-format', 'modloader-tools'];
 export const LOCAL_STEPS: SetupStep[] = [...VANILLA_STEPS, 'builtin-mods'];
 
-/** Coordinates upstream sync, story format compilation, and builtin mod preparation. */
 export class SetupManager {
   public constructor(
     private readonly config: ThaliaConfig,

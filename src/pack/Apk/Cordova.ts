@@ -63,7 +63,6 @@ async function ensureProject(config: ThaliaConfig, projectDir: string): Promise<
 }
 
 async function prepareWww(sourceDir: string, wwwDir: string): Promise<void> {
-  // Refresh the assets so this APK mirrors the current HTML build.
   await syncWwwDirectory(sourceDir, wwwDir, new Set());
   await writeFile(join(wwwDir, 'custom_cordova_additions.js'), CORDOVA_ADDITIONS, 'utf8');
   await prepareHtml(join(wwwDir, 'index.html'));
@@ -93,7 +92,6 @@ async function prepareHtml(indexHtml: string): Promise<void> {
 }
 
 async function writeConfig(config: ThaliaConfig, configXml: string): Promise<boolean> {
-  // Keep the shell minimal: the game is bundled locally, with plugins for Android affordances.
   const content = `<?xml version="1.0" encoding="utf-8"?>
   <widget id="${escapeXml(config.apk.id)}" version="${escapeXml(config.game.version)}" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
     <name>${escapeXml(config.apk.name)}</name>

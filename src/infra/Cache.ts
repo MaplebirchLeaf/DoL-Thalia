@@ -9,7 +9,6 @@ import { runShell } from './Process';
 const IGNORED_DIRECTORIES = new Set(['.git', '.idea', 'node_modules', '.cache']);
 const GENERATED_DIRECTORIES = new Set(['dist', 'dist-ts', 'build']);
 
-/** Hash contents, including local edits; timestamps and unrelated generated files do not invalidate sources. */
 export async function fingerprintTree(root: string, sourceOnly = false): Promise<string> {
   const hash = createHash('sha256');
   async function visit(path: string): Promise<void> {
@@ -41,7 +40,6 @@ export async function fingerprintFile(path: string): Promise<string> {
     .digest('hex');
 }
 
-/** Build-time imports include optional runtime peers and type-only interfaces absent from boot.json. */
 export async function readBuildDependencies(targets: ReadonlyArray<{ name: string; directory: string }>): Promise<Map<string, string[]>> {
   const roots = targets.map(target => ({ name: target.name, directory: resolve(target.directory) }));
   const dependencies = new Map<string, string[]>();
@@ -93,7 +91,6 @@ export function hasYarnDependencies(root: string): boolean {
   return !existsSync(join(root, 'package.json')) || existsSync(join(root, 'node_modules')) || existsSync(join(root, '.pnp.cjs'));
 }
 
-/** Include transitive mod dependencies, including cycles, in each target's build inputs. */
 export function dependencyFingerprint(name: string, sources: Map<string, string>, dependencies: Map<string, string[]>): string {
   const visited = new Set<string>();
   function visit(current: string): void {

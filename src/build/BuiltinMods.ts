@@ -94,9 +94,7 @@ async function buildBuiltinModTargets(modLoaderRoot: string, targets: BuiltinMod
   try {
     cache = JSON.parse(await readFile(BUILD_CACHE_FILE, 'utf8'));
     if (!cache || typeof cache !== 'object' || Array.isArray(cache)) cache = {};
-  } catch {
-    /* Missing or damaged cache always triggers a rebuild. */
-  }
+  } catch {}
   const inputs = new Map(targets.map(target => [target.name, fingerprintValues([...coreInputs, dependencyFingerprint(target.name, sources, dependencies)])]));
   const changed: BuiltinModTarget[] = [];
   for (const target of targets) {
@@ -104,7 +102,6 @@ async function buildBuiltinModTargets(modLoaderRoot: string, targets: BuiltinMod
     if (!hasYarnDependencies(target.directory) || !previous || previous.input !== inputs.get(target.name) || previous.output !== (await fingerprintModOutput(target))) changed.push(target);
   }
   logInfo(`Bundled mods: rebuild ${changed.length}, reuse ${targets.length - changed.length}`);
-  // Generate every changed type surface before bundling consumers of those declarations.
   for (const target of changed) {
     await ensureYarnDependencies(target.directory);
     await cleanBuiltinModTarget(target);

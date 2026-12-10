@@ -6,7 +6,6 @@ export interface ReleasePlan extends ParsedReleaseTag {
   presets: string[];
 }
 
-/** Release matrices come from the same preset files the builders consume. */
 export async function createReleasePlan(tag: string, config: ThaliaConfig): Promise<ReleasePlan> {
   const release = parseReleaseTag(tag);
   const presets = await readReleasePresets(config.paths.mod_list);

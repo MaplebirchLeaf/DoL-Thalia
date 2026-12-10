@@ -56,7 +56,6 @@ asset_extensions = [".zip"]
 [mod_sources."NPC Sidebar Portraits"]
 repository = "MaplebirchLeaf/DoL-Thalia-Assets"
 release_tag = "assets"
-# GitHub normalizes spaces in asset names; its display label uses spaces.
 asset_keywords = ["NPC.Sidebar.Portraits"]
 asset_extensions = [".zip"]
 
@@ -97,7 +96,6 @@ build_tools = "35.0.0"
 command_line_tools = "15859902"
 gradle = "8.13"
 
-# DoL-Thalia builds ModI18N using this versioned private ParaTranz export.
 [localization_data]
 repository = "MaplebirchLeaf/DoL-Thalia-Assets"
 release_tag = "assets"

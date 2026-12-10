@@ -8,7 +8,6 @@ import { Game } from '../sources/Game';
 
 const PLAY_ROOT = 'site/public/play';
 
-/** Explicit game build; metadata synchronization never calls this entry point. */
 export async function buildOnlinePlay(config: ThaliaConfig): Promise<void> {
   const sourceHtml = await runTimedStep(`Build ${config.game.version} vanilla source HTML`, () => new Game(config).html());
   await rm(PLAY_ROOT, { recursive: true, force: true });

@@ -114,7 +114,6 @@ export function storyPath(path: string, options: StoryOptions = {}): string {
   return `${stem}.${hooks}.${language}${extension}`;
 }
 
-/** Compiles SugarCube story formats with optional ModLoader and localization hooks. */
 export class StoryBuilder {
   public constructor(private readonly config: ThaliaConfig) {}
 
@@ -176,7 +175,6 @@ async function patchSource(sourcePath: string, transform: (source: string) => st
 }
 
 function patchJQueryStartup(source: string, options: ResolvedStoryOptions): string {
-  // SugarCube initializes through this startup closure; wrapping it lets ModLoader run first.
   const startText = 'jQuery(() => {';
   const startIndex = source.indexOf(startText);
   if (startIndex === -1) throw new Error('SugarCube startup entry not found: jQuery(() => {');
@@ -252,7 +250,6 @@ function wrapStartupSource(sections: string[]): string {
 }
 
 function createI10nHookSource(): string {
-  // The Chinese localization expects these labels before SugarCube finishes UI setup.
   return [
     'var initI10n = () => {',
     `\t/* ${I10N_HOOK_MARKER} */`,

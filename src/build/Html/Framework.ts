@@ -27,7 +27,6 @@ function addTimeProperties(date: object, getTime: () => object): void {
     while (owner) {
       const property = Object.getOwnPropertyDescriptor(owner, key);
       if (property) {
-        // Enumerating the clock must not run its calendar getters.
         if (typeof property.value !== 'function') Object.defineProperty(date, key, { get: () => Reflect.get(getTime(), key), configurable: true });
         break;
       }

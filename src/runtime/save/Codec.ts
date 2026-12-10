@@ -15,7 +15,6 @@ interface Encoder {
   output: () => number;
 }
 
-// SugarCube's build embeds this factory as source, so its dependencies are explicit.
 export function createSaveCodec(lz: LzString, wasmBase64: string) {
   let attempted = false;
   let encodeWasm: ((value: string) => string) | undefined;
@@ -40,7 +39,6 @@ export function createSaveCodec(lz: LzString, wasmBase64: string) {
   }
 
   function encode(value: string) {
-    // LZString 1.3.3 uses an object dictionary with special handling for this key.
     if (typeof value === 'string' && value.length >= 32 * 1024 && !value.includes('__proto__')) {
       if (encodeWasm) {
         try {
@@ -57,15 +55,12 @@ export function createSaveCodec(lz: LzString, wasmBase64: string) {
   function decode(value: string, storyId: string) {
     const position: Position = { length: value?.length };
     const json = lz.decompressFromBase64(value, position);
-    // The legacy stream packs big-endian 16-bit words into padded Base64.
     const offset = Math.ceil(((position.words ?? 0) * 2) / 3) * 4;
     if (offset > 0 && offset < position.length && position.length - offset <= (storyId.length + 32) * 8) {
       try {
         const metadata = JSON.parse(lz.decompressFromBase64(value.slice(offset)) as string);
         if (metadata?.[storyId] === offset) return { json, offset, metadata };
-      } catch {
-        // Let the legacy path handle saves whose footer cannot be verified.
-      }
+      } catch {}
     }
 
     const legacyOffset = lz.compressToBase64(json).length;

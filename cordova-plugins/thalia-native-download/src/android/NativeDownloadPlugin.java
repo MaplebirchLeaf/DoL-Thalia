@@ -44,7 +44,6 @@ public final class NativeDownloadPlugin extends CordovaPlugin {
                 if (downloads.size() >= 2 || downloads.containsKey(id)) throw new IllegalStateException("A download is already in progress");
                 File directory = new File(cordova.getActivity().getCacheDir(), "thalia-mod-downloads");
                 if (!directory.isDirectory() && !directory.mkdirs()) throw new IllegalStateException("Cannot create download cache");
-                // On a fresh session remove temporary files left by a terminated process.
                 if (downloads.isEmpty()) {
                     File[] stale = directory.listFiles();
                     if (stale != null) for (File file : stale) file.delete();

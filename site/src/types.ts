@@ -4,7 +4,6 @@ export type Language = 'zh' | 'en';
 
 export type ReleasePreset = {
   name: string;
-  /** Deprecated single-language title; prefer title_en/title_cn. */
   title?: string;
   title_en?: string;
   title_cn?: string;
@@ -14,7 +13,6 @@ export type SiteVersion = string;
 
 export type SiteRelease = {
   tag: string;
-  /** Presets with published assets on this release; undefined = show all. */
   presets?: string[];
 };
 

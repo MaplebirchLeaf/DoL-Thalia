@@ -7,7 +7,6 @@ export interface KeyEvent {
   raw: string;
 }
 
-/** Terminal rendering and raw-input helper with CJK width alignment. */
 export class Terminal {
   private enteredAltScreen = false;
 

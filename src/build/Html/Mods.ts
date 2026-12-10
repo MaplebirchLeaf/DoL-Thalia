@@ -45,7 +45,6 @@ async function findArchives(versionDir: string, sourceName: string, assetKeyword
         keywords.some(keyword => entry.name.includes(keyword) && !(entry.name.startsWith(`${keyword}-`) && entry.name.includes(version) && !entry.name.startsWith(`${keyword}-${version}`)))
       )
       .map(entry => join(versionDir, entry.name));
-  // A preset may select one asset from a multi-asset source (e.g. Deadwood's main or audio pack).
   const configured = matching(assetKeywords.includes(sourceName) ? [sourceName] : assetKeywords);
   return [...new Set(configured.length ? configured : matching([sourceName]))];
 }
@@ -55,7 +54,6 @@ function isModArchive(file: string): boolean {
   return INDEXDB_MOD_EXTENSIONS.some(extension => lower.endsWith(extension));
 }
 
-/** Embeds preset mod archives into the generated HTML for IndexedDB loading. */
 export class ModEmbedder {
   public async embed(htmlPath: string, modFiles: string[]): Promise<void> {
     const nativeDigests = await NativeAccelerator.modDigests(modFiles);
@@ -68,7 +66,6 @@ export class ModEmbedder {
       const base64 = native?.base64 ?? Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
       const hash = native?.hash ?? createHash('sha256').update(data).digest('hex');
       items.push({
-        // Runtime-only marker: ModLoader uses it to clean stale bundled IDB mods, but does not store it in IDB.
         builtin: true,
         dataParts: splitBase64(base64),
         hash,

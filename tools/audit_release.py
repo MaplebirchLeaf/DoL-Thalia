@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Release artifact auditor for DoL-Thalia.
-
-Verifies the invariants that a successful build does not by itself prove:
-that the finished HTML really carries the bundled mods as valid ZIP payloads,
-that a built ZIP package contains an HTML entry point, and that an APK has
-a signing block and aligned uncompressed entries. Every check is read-only.
-
-Exit status is 0 when all checks pass, 1 when any check fails.
-"""
 
 from __future__ import annotations
 
@@ -29,8 +20,6 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-# Bundled mods are embedded as base64 in a runtime global; the exact assignment
-# is written by src/build/Html.ts.
 BUNDLED_MOD_PATTERN = re.compile(r"window\.modDataValueZipList\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 INDEXED_DB_MOD_PATTERN = re.compile(r"window\.modDataValueZipListIndexDB\s*=\s*(\[.*?\])\s*;", re.DOTALL)
 PACK_FILENAME = r"thalia-p\d+(?:-[a-f0-9]{12})?\.js"
@@ -262,7 +251,6 @@ def audit_indexed_db_mod(entry: object, index: int, report: Report) -> bool:
         return False
     if data.startswith(ZIP_LOCAL_HEADER):
         return audit_zip_payload(data, label, report)
-    # .modpack 是加密容器；这里只验证头部，无法检查其内部 ZIP。
     if data.startswith(MODPACK_MAGIC) and len(data) >= 80:
         return True
     report.fail(f"{label} is neither a ZIP archive nor a ModPack: {name}")
@@ -305,8 +293,6 @@ def read_apk_signing_block(data: bytes | mmap.mmap) -> tuple[bool, int | None]:
     """
     if len(data) < 22:
         return False, None
-    # The end of central directory record is followed by an optional comment, so
-    # scan backwards for its signature rather than assuming a fixed position.
     eocd_index = -1
     search_end = len(data)
     while True:
@@ -327,7 +313,6 @@ def read_apk_signing_block(data: bytes | mmap.mmap) -> tuple[bool, int | None]:
     magic_index = central_offset - 16
     if data[magic_index:magic_index + 16] != APK_SIGNATURE_BLOCK_MAGIC:
         return False, central_offset
-    # The size field written just before the magic also terminates the block.
     block_size = struct.unpack_from("<Q", data, magic_index - 8)[0]
     block_start = central_offset - block_size - 8
     if block_start < 0 or block_start + 8 > len(data):
@@ -363,7 +348,6 @@ def audit_apk(path: Path, report: Report) -> None:
     else:
         report.ok("classes.dex present")
 
-    # 映射文件以便随机读取 ZIP 头，避免把整个 APK 复制进 Python 堆内存。
     with path.open("rb") as apk_file, mmap.mmap(apk_file.fileno(), 0, access=mmap.ACCESS_READ) as data:
         signed, _ = read_apk_signing_block(data)
         if signed:
@@ -371,7 +355,6 @@ def audit_apk(path: Path, report: Report) -> None:
         else:
             report.fail("APK signing block missing: the package is not v2/v3 signed")
 
-        # zipalign 只要求未压缩条目对齐。
         misaligned: list[str] = []
         stored = 0
         with zipfile.ZipFile(path) as archive:
@@ -380,7 +363,6 @@ def audit_apk(path: Path, report: Report) -> None:
                     continue
                 stored += 1
                 header_offset = info.header_offset
-                # 本地头 30 字节，后接文件名和 extra 字段。
                 name_len, extra_len = struct.unpack_from("<HH", data, header_offset + 26)
                 data_offset = header_offset + 30 + name_len + extra_len
                 if data_offset % 4 != 0:

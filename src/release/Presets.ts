@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 export interface ReleasePreset {
   mods: string[];
   name: string;
-  /** Deprecated single-language title; prefer title_en/title_cn. */
   title?: string;
   title_en?: string;
   title_cn?: string;

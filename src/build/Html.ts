@@ -61,7 +61,6 @@ export class Html {
     await mkdir(cacheDir, { recursive: true });
     await mkdir(outputDir, { recursive: true });
     try {
-      // Work in a clean cache so ModLoader's insertion tools can mutate the HTML safely.
       const gameInput = await new Game(config).input(cacheDir);
       const cacheHtml = join(cacheDir, 'index.html');
       await copyFile(gameInput.sourceHtml, cacheHtml);
@@ -72,7 +71,6 @@ export class Html {
       if (includeModLoader) {
         const localModTargets = await localModPaths(modLoaderRoot);
         const indexedDbModFiles = preset ? await presetArchives(config, preset.mods, gameInput.sourceHtml) : [];
-        // Use a local mod list file so the generated HTML does not inherit remote entries from ModLoader.
         await writeFile(cleanLocalModListPath, `${JSON.stringify(localModTargets, null, 2)}\n`, 'utf8');
         await run(['node', insert2html, replacedHtml, localModListFile, beforeSc2], { cwd: modLoaderRoot, quiet: true });
         generatedHtml = `${replacedHtml}.mod.html`;

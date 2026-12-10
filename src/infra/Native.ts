@@ -9,7 +9,6 @@ const NATIVE_SOURCE = resolve('src/native/src/main.rs');
 const NATIVE_TARGET_DIR = resolve('.cache/native-target');
 const NATIVE_BIN = resolve(NATIVE_TARGET_DIR, 'release', platform === 'win32' ? 'thalia-native.exe' : 'thalia-native');
 
-/** Manages optional Rust native binary acceleration with automatic fallback to JS. */
 export class NativeAccelerator {
   private static resolved: Promise<string | undefined> | undefined;
 

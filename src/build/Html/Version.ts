@@ -1,4 +1,3 @@
-/** Add Thalia's name without replacing the native version or ModLoader's marker. */
 export function patchVersionDisplay(): void {
   const node = document.getElementById('gameVersionDisplay');
   if (!node || node.querySelector('[data-thalia-version]')) return;

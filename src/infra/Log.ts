@@ -22,7 +22,6 @@ const CONSOLE_REPORTER: BuildReporter = {
 
 let activeReporter: BuildReporter = CONSOLE_REPORTER;
 
-/** Route build logs to a custom reporter (e.g. TUI) or reset to console output. */
 export function setActiveReporter(reporter?: BuildReporter): void {
   activeReporter = reporter ?? CONSOLE_REPORTER;
 }

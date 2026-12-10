@@ -26,7 +26,6 @@ export interface BuildReleaseOptions {
 
 const ALL_RELEASE_TARGETS: ReleaseTarget[] = ['html', 'zip', 'apk'];
 
-/** Orchestrates multi-version, multi-preset release builds across HTML, ZIP, and APK targets. */
 export class ReleasePipeline {
   public constructor(private readonly config: ThaliaConfig) {}
 
@@ -41,7 +40,6 @@ export class ReleasePipeline {
     const apkStatus = android?.status();
     if (options.targets?.includes('apk') && !apkStatus?.canBuild) throw new Error(apkStatus?.message);
 
-    // Shared toolchain work is done once; version/preset work happens inside the nested loop below.
     if (!isCI() && shouldCleanFullRelease(options)) await runTimedStep('Clean local release outputs', () => cleanReleaseOutputs(config));
     if (!options.skipPrepare) {
       const languages = [...new Set(presets.map(preset => preset.mods.includes(LOCALIZATION_MOD)))];
@@ -54,7 +52,6 @@ export class ReleasePipeline {
     for (const version of versions) {
       const versionConfig = withGameVersion(config, version);
       for (const preset of presets) {
-        // Mod source sync is preset-aware so optional packs are downloaded only when needed.
         if (!options.skipModSources) await runTimedStep(`Sync ${version} ${preset.name} mod sources`, () => syncModSources(versionConfig, preset.mods));
         if (needsHtml) await runTimedStep(`Build ${version} ${preset.name} HTML`, () => new Html(versionConfig).build({ minify: !options.fast, releasePreset: preset, splitAssets: true }));
         if (targets.has('zip')) await runTimedStep(`Build ${version} ${preset.name} ZIP`, () => new ZipPacker(versionConfig).build(preset));

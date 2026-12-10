@@ -35,7 +35,6 @@ const ANSI = {
   activeRow: '\x1b[46;30m'
 };
 
-/** Two-column interactive TUI console for DoL-Thalia builds and diagnostics. */
 export class BuildConsole {
   private readonly terminal = new Terminal();
   private presets: ReleasePreset[] = [];

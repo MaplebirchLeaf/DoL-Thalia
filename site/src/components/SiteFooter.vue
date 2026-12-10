@@ -2,7 +2,6 @@
 defineProps<{
   footer: string;
 }>();
-// Derived so the notice does not silently go stale after a year rolls over.
 const copyrightYear = new Date().getFullYear();
 </script>
 

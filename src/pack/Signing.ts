@@ -39,7 +39,6 @@ async function signingCertificate(path: string): Promise<string | undefined> {
     ?.replaceAll(':', '')
     .toLowerCase();
   if (!fingerprint || !/^[0-9a-f]{64}$/.test(fingerprint)) return undefined;
-  // Listing verifies the store password; creating a CSR also verifies access to the private key.
   const request = Bun.spawn([keytool, '-certreq', '-keystore', path, '-storepass', APK_KEY_PASSWORD, '-keypass', APK_KEY_PASSWORD, '-alias', APK_KEY_ALIAS], {
     stdin: 'ignore',
     stdout: 'ignore',
@@ -80,7 +79,6 @@ export async function restoreSigningKeystore(encoded: string, destination: strin
   }
 }
 
-/** Aligns and signs Android APK packages using the configured keystore. */
 export class ApkSigner {
   public constructor(private readonly android: Android) {}
 

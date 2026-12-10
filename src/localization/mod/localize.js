@@ -77,7 +77,6 @@
       return this.update(store => {
         const previous = store.get('ready');
         previous.onsuccess = () => {
-          // A reader only sees a generation once all its batches are durable.
           if (previous.result?.generation) this.deleteBatches(store, previous.result.generation);
           store.put({ hash, generation, count }, 'ready');
         };
@@ -163,7 +162,6 @@
     const full = findUnique(source, before + original + after);
     if (full >= 0) return full + before.length;
 
-    // One side may have been edited by a mod. Use it alone only if it identified this occurrence in the original story.
     const prefix = uniqueBefore ? findUnique(source, before + original) : -1;
     const left = prefix >= 0 ? prefix + before.length : -1;
     const right = uniqueAfter ? findUnique(source, original + after) : -1;

@@ -14,7 +14,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Spools downloads to app-private storage; only one small chunk crosses the bridge at a time. */
 final class DownloadArchive implements AutoCloseable {
     static final int MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
     static final int CHUNK_BYTES = 256 * 1024;
@@ -120,7 +119,6 @@ final class DownloadArchive implements AutoCloseable {
             complete = true;
             return total;
         } finally {
-            // A reset may delete the path just before FileOutputStream recreates it.
             if (!complete || cancelled) file.delete();
         }
     }

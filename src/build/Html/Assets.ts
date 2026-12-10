@@ -15,12 +15,6 @@ export interface SplitHtmlAssetsOptions {
   splitModData?: boolean;
 }
 
-/**
- * 仅拆分构建完成后的普通资源与模组数据。Twine 的用户脚本、用户样式仍须留在 HTML 中，
- * 因为 ModLoader 在运行时读取这些节点的文本。
- * 模组数据（modDataValueZipList / modDataValueZipListIndexDB）默认拆分为乱序混淆的 JS 分片，
- * 既避免单个 HTML 过大导致移动端 WebView 加载失败，也防止直接明文提取。
- */
 export class HtmlAssetSplitter {
   private nextPackChunkIndex = 0;
 
@@ -49,7 +43,6 @@ export class HtmlAssetSplitter {
 
     const styles = [...html.matchAll(GAME_STYLE_PATTERN)];
     if (styles.length) {
-      // 合并连续的游戏样式，既保留层叠顺序，也避免为每个样式节点发起请求。
       for (let index = 1; index < styles.length; index++) {
         const previous = styles[index - 1];
         const current = styles[index];

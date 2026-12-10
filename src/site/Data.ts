@@ -13,19 +13,9 @@ export interface SiteReleasePreset {
 
 export interface SiteRelease {
   tag: string;
-  /** Presets with published assets on this release; undefined = show all. */
   presets?: string[];
 }
 
-/**
- * Serialise generated site data the way the committed files are laid out.
- *
- * JSON.stringify always breaks arrays across lines, while oxfmt preserves the
- * line breaks it is given, so the committed data keeps short arrays on one line.
- * Emitting the expanded form made every `bun run site:build` leave the tree in a
- * state that fails `bun run check`, so values are rendered explicitly here:
- * string arrays stay inline, objects keep their properties on separate lines.
- */
 function serializeSiteData(data: unknown): string {
   const rows = (Array.isArray(data) ? data : [data]).map(row => renderRow(row));
   return `[\n${rows.join(',\n')}\n]\n`;
@@ -72,10 +62,6 @@ export async function syncSiteData(requiredReleaseTag?: string): Promise<void> {
   }
 }
 
-/**
- * Published versions are derived from this repository's release assets (best effort).
- * Returns null on network failure so callers keep existing data.
- */
 export async function fetchPublishedVersions(): Promise<SiteRelease[] | null> {
   try {
     const response = await fetch('https://api.github.com/repos/MaplebirchLeaf/DoL-Thalia/releases?per_page=100', {

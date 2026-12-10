@@ -27,7 +27,6 @@ describe('HtmlAssetSplitter', () => {
       expect(splitHtml).toMatch(/\.\/thalia-p0-[0-9a-f]{12}\.js/);
       expect(splitHtml).toMatch(/\.\/thalia-p1-[0-9a-f]{12}\.js/);
 
-      // Simulate browser execution of generated script tags and inline decoders.
       const win: Record<string, unknown> = {};
       const scriptMatches = [...splitHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
       for (const match of scriptMatches) {
@@ -43,7 +42,6 @@ describe('HtmlAssetSplitter', () => {
       expect(win.modDataValueZipListIndexDB).toEqual(indexedDb);
       expect(win.__tc).toBeUndefined();
 
-      // Second pass must be idempotent.
       await new HtmlAssetSplitter().split(htmlPath);
       expect(await readFile(htmlPath, 'utf8')).toBe(splitHtml);
     } finally {
